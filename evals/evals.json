@@ -1,0 +1,23 @@
+{
+  "skill_name": "travel-plan-tw",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "幫我排花蓮三天兩夜，十一月中出發，兩個大人，想去太魯閣跟海邊，不想太趕",
+      "expected_output": "先聯網調研並在對話中給逐日計畫確認，再產出 trip.json → build → validate 通過的單檔 HTML；含台鐵待選班次（不是航班）、公休日對過、出發前待辦與預算試算",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "這是我朋友給的東京五天四夜行程（略），幫我做成網頁：Day1 淺草寺、晴空塔…Day5 成田回程",
+      "expected_output": "模式 B：不重排行程、給最多 3–4 條克制建議；補齊座標／營業時間／入境準備（Visit Japan Web）／周遊券與日圓換算後產出頁面，validate 零 ERROR",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "（丟回之前產的行程 HTML）第二天下午太趕了，把美術館挪到第三天早上，順便加一家永康街的咖啡店",
+      "expected_output": "從 trip-data JSON 讀出資料修改後重新 build，不反解析 DOM；新增行程點含座標與營業時間，時間軸順序與公休檢核仍通過",
+      "files": []
+    }
+  ]
+}
