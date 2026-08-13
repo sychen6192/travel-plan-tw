@@ -1,0 +1,23 @@
+name: tests
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 單元測試
+        run: node --test test/*.test.js
+      - name: 範例端到端（build → validate）
+        run: |
+          node travel-plan-tw/assets/build.js samples/tainan-3d2n.trip.json -o /tmp/tainan.html
+          node travel-plan-tw/assets/validate.js /tmp/tainan.html
+          node travel-plan-tw/assets/build.js samples/okinawa-4d3n.trip.json -o /tmp/okinawa.html
+          node travel-plan-tw/assets/validate.js /tmp/okinawa.html
