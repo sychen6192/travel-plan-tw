@@ -2,6 +2,7 @@
 // 用法：node build.js <trip.json> [-o 輸出.html] [--theme tea|ocean|forest|sunset|night|blossom]
 // 生成端不需要 LLM 寫任何 HTML——這正是本 skill 省 token 的核心。
 
+var path = require('path');
 var render = require('./render.js');
 
 var THEMES = ['tea', 'ocean', 'forest', 'sunset', 'night', 'blossom'];
@@ -28,11 +29,26 @@ function buildHTML(template, trip, mapJsSource, theme) {
     .split('{{MAP_JS}}').join(mapJsSource);
 }
 
-module.exports = { buildHTML: buildHTML, pickTheme: pickTheme, THEMES: THEMES };
+// 組出「下一步跑 validate」的提示指令。
+// 只有當 skill 目錄就在 cwd 底下時才用相對路徑；否則印絕對路徑——
+// path.relative 在兩邊分屬不同目錄樹時（cwd 是 /tmp、skill 裝在家目錄）會吐出
+// ../home/... 這種能跑但看起來像壞掉的字串。路徑一律加引號，因為預設輸出檔名
+// 取自行程標題，中文標題幾乎都帶空格。
+function nextStepHint(cwd, skillDir, outPath) {
+  var rel = path.relative(cwd, skillDir);
+  var dir = (rel && rel.indexOf('..') !== 0) ? rel : skillDir;
+  return 'node "' + path.join(dir, 'validate.js') + '" "' + outPath + '"';
+}
+
+module.exports = {
+  buildHTML: buildHTML,
+  pickTheme: pickTheme,
+  nextStepHint: nextStepHint,
+  THEMES: THEMES,
+};
 
 if (typeof require !== 'undefined' && require.main === module) {
   var fs = require('fs');
-  var path = require('path');
 
   var args = process.argv.slice(2);
   var tripPath = null, outPath = null, theme = null;
@@ -69,5 +85,5 @@ if (typeof require !== 'undefined' && require.main === module) {
   fs.writeFileSync(outPath, html);
   console.log('✓ 已輸出 ' + outPath + '（主題：' + (theme || trip.theme || pickTheme(trip.title)) + '，'
     + Math.round(html.length / 1024) + ' KB）');
-  console.log('  下一步：node ' + path.join(path.relative(process.cwd(), __dirname), 'validate.js') + ' ' + outPath);
+  console.log('  下一步：' + nextStepHint(process.cwd(), __dirname, outPath));
 }

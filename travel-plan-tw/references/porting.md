@@ -24,12 +24,19 @@
 - references/page-contract.md：trip.json 的完整資料契約與檢核規則
 - references/research-guide.md：調研規範（不查即時票價；圖片要驗證 200；全覆蓋免責聲明）
 
-鐵則：你只產出 trip.json，絕不自己寫 HTML。組裝與檢核用：
-  node <skill目錄>/assets/build.js trip.json -o 行程.html
-  node <skill目錄>/assets/validate.js 行程.html
+鐵則：你只產出 trip.json，絕不自己寫 HTML。組裝與檢核用（<skill目錄> 代入這套檔案
+所在的絕對路徑，路徑加引號因為行程名常有空格）：
+  node "<skill目錄>/assets/build.js" trip.json -o "行程.html"
+  node "<skill目錄>/assets/validate.js" "行程.html"
 validate 有 ERROR（含公休日撞期、時間軸順序、營業時間對不上）就修 trip.json 重跑到通過。
 沒有某項能力（例如不能聯網）就用已知資訊，並在免責聲明說明，絕不編造可驗證的事實。
 ```
+
+## 給安裝工具（skill 管理器、plugin 打包）的話
+
+這套 skill 是純檔案 + Node CLI，**安裝時不需要改寫任何檔案內容**。`<skill目錄>` 佔位符由 Agent 在執行時代入（載入 skill 就會拿到絕對路徑），安裝階段做字串替換反而會有非冪等問題：重新拉取上游再套用一次，路徑會被疊改。要固定路徑的話，寫在你自己的安裝筆記或 wrapper 腳本裡，別動 SKILL.md 本體，這樣 `git pull` 才會乾淨。
+
+需要的執行環境只有 Node（18 以上），沒有 npm 相依套件，`node --test test/*.test.js` 可以當安裝後的煙霧測試。
 
 ## 移植最容易翻車的點
 

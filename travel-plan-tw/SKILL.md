@@ -33,9 +33,11 @@ description: 把旅遊行程做成美觀、離線可讀、手機優先的單檔 
 4. 組裝與檢核（機械步驟，照跑就好）：
 
    ```bash
-   node <skill目錄>/assets/build.js trip.json -o <行程名>.html
-   node <skill目錄>/assets/validate.js <行程名>.html
+   node "<skill目錄>/assets/build.js" trip.json -o "<行程名>.html"
+   node "<skill目錄>/assets/validate.js" "<行程名>.html"
    ```
+
+   `<skill目錄>` 就是這份 SKILL.md 所在的資料夾——載入 skill 時你已經拿到它的絕對路徑，直接代入即可。安裝工具**不需要也不建議**在安裝時把這個字串改寫成固定路徑（改寫不具冪等性，重新拉取上游再套用會疊加出錯誤路徑）。路徑記得加引號：行程名多半有空格。
 
    validate 有 ERROR 必須修好 trip.json 重跑到通過；WARNING 逐條自行判斷。
 5. 告訴使用者：之後把這個 HTML 丟回來說「第三天太趕，把 X 挪到第四天」，就會改內嵌的 trip-data JSON 重新組裝，秒級完成。
