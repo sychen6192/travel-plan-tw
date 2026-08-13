@@ -10,7 +10,9 @@
 
 - **模型不寫 HTML**：生成流程是「模型寫 trip.json → `build.js` 用固定樣板機械組裝」。這是本版最核心的省 token 設計，別改回「讓模型每次自己寫頁面」；也別把版面邏輯塞進 SKILL.md 叫模型現場發揮。
 - **版面歸樣板、資料歸契約**：`assets/template.html` 是唯一的版面權威（含六主題與 RWD）；`references/page-contract.md` 是唯一的資料契約權威。改了 `render.js` 的欄位或 class，必須同步契約與樣板 CSS。
-- **引擎純函式可測**：`reminders.js`、`map.js` 純函式部分、`render.js` 全部、`build.buildHTML`、`validate.js` 都有單元測試。改動必跑 `node --test test/*.test.js`。
+- **引擎純函式可測**：`reminders.js`、`map.js` 純函式部分、`render.js` 全部、`ics.js`、`build.buildHTML`、`validate.js` 都有單元測試。改動必跑 `node --test test/*.test.js`。
+- **行程邏輯檢核別退化**：validate 2.0 的公休撞期、時間軸順序、營業時間撞期是 ERROR 級（頁面自我矛盾），步行距離是 WARNING（啟發式）。解析不了的字串（「除夕休」）要跳過不誤殺——收緊規則前先想清楚誤殺率。
+- **頁面端 JS 只做增強**：地圖、行事曆下載、旅途中模式（今天高亮、打卡）、SVG 離線備援都是漸進增強，內文在 build 時已預渲染，JS 全掛頁面仍可讀。別把必要內容改成 JS 才渲染。
 - **座標一律 WGS-84**：Google 地圖與維基百科的座標即是。`gcj02ToWgs84` 保留給中國行程用（中文網路來源常是 GCJ-02），別刪；台灣座標不用轉，`isInTaiwanBBox` 把台灣排除在中國偏移區外，也讓台灣點位的地圖連結維持 Google 優先——別「簡化」掉這個判斷。
 - **`escapeHTML` 在 map.js 與 render.js 各有一份，是刻意重複**：map.js 要內聯進瀏覽器頁面、render.js 只跑 Node，兩檔必須各自獨立，別合併去重。
 - **資料與呈現分離**：完整 trip JSON 以 `<script id="trip-data" type="application/json">` 內嵌成品，迭代修改讀這塊 JSON 重跑 build，不反解析 DOM。
