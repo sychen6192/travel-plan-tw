@@ -2,6 +2,8 @@
 // 版面與樣式歸 template.html 的 CSS；這裡只產結構。可選欄位缺席就整塊不渲染，不留空殼。
 
 var computeReminders = require('./reminders.js').computeReminders;
+var buildDirLink = require('./map.js').buildDirLink;
+var buildICS = require('./ics.js').buildICS;
 
 // HTML 跳脫。map.js 也有一份，屬刻意重複——兩檔各自獨立，別合併。
 function esc(s) {
@@ -32,6 +34,16 @@ function shortDate(iso) {
 
 var PERIOD_LABEL = { morning: '上午', noon: '下午', evening: '晚上' };
 
+// 「09:00–12:00」→ [540, 720]；解析不了回 null（旅途中模式的高亮用）
+function timeRangeMinutes(str) {
+  var m = /(\d{1,2}):(\d{2})(?:\s*[–\-~〜到至]\s*(\d{1,2}):(\d{2}))?/.exec(String(str || ''));
+  if (!m) return null;
+  var a = +m[1] * 60 + +m[2];
+  var b = m[3] ? +m[3] * 60 + +m[4] : a + 60;
+  if (b <= a) b += 1440;
+  return [a, b];
+}
+
 var KIND_LABEL = {
   flight: '✈️ 航班', hsr: '🚄 高鐵', tra: '🚆 台鐵',
   bus: '🚌 客運', ferry: '⛴️ 渡輪', other: '🚗 交通',
@@ -57,6 +69,11 @@ function renderHeader(trip) {
   var chips = [];
   if (days.length) chips.push(days.length + ' 天' + (days.length > 1 ? ' ' + (days.length - 1) + ' 夜' : ''));
   if (spots) chips.push(spots + ' 個行程點');
+  var ics = buildICS(trip);
+  var icsBtn = ics
+    ? '<a class="ics-btn" download="' + esc(trip.title || '旅遊行程') + '.ics" href="data:text/calendar;charset=utf-8,'
+      + encodeURIComponent(ics) + '">📅 加入行事曆</a>'
+    : '';
   return '<header class="hero">'
     + '<p class="hero__kicker">旅遊行程</p>'
     + '<h1 class="hero__title">' + esc(trip.title || '未命名行程') + '</h1>'
@@ -64,6 +81,7 @@ function renderHeader(trip) {
     + (chips.length ? '<p class="hero__meta">' + chips.map(function (c) {
         return '<span class="chip">' + esc(c) + '</span>';
       }).join('') + '</p>' : '')
+    + icsBtn
     + '</header>';
 }
 
@@ -109,6 +127,13 @@ function renderPreTrip(trip) {
     }).join('') + '</ul>');
   }
   if (p.ticketTip) card('🎟️', '購票時機', '<p>' + esc(p.ticketTip) + '</p>');
+  if (p.passes && p.passes.length) {
+    card('🎫', '交通票券與周遊券', '<ul class="plain-list">' + p.passes.map(function (x) {
+      return '<li>' + esc(x.name || '')
+        + (x.price ? '<span class="pass-price">' + esc(x.price) + '</span>' : '')
+        + (x.note ? '<br><span class="pass-note">' + esc(x.note) + '</span>' : '') + '</li>';
+    }).join('') + '</ul>');
+  }
   if (!cards.length) return '';
   return '<section class="sec" id="pretrip"><h2 class="sec__title">行前須知</h2>'
     + '<div class="cards">' + cards.join('') + '</div></section>';
@@ -167,27 +192,83 @@ function renderHotels(trip) {
   return '<section class="sec" id="hotels"><h2 class="sec__title">住宿建議</h2>' + html + '</section>';
 }
 
+// —— 預算試算（模型填字串，不自動加總——金額本來就是參考區間） ——
+function renderBudget(trip) {
+  var b = trip.budget;
+  if (!b || !b.items || !b.items.length) return '';
+  var rows = b.items.map(function (x) {
+    return '<li class="budget__row"><span class="budget__label">' + esc(x.label || '') + '</span>'
+      + (x.note ? '<span class="budget__note">' + esc(x.note) + '</span>' : '')
+      + '<span class="budget__amount">' + esc(x.amount || '') + '</span></li>';
+  }).join('');
+  return '<section class="sec" id="budget"><h2 class="sec__title">預算試算</h2>'
+    + '<ul class="budget">' + rows
+    + (b.total ? '<li class="budget__row budget__row--total"><span class="budget__label">總計</span>'
+        + '<span class="budget__amount">' + esc(b.total) + '</span></li>' : '')
+    + '</ul>'
+    + (b.note ? '<p class="budget__foot">' + esc(b.note) + '</p>' : '')
+    + '</section>';
+}
+
 // —— 免責聲明 ——
 function renderDisclaimer(trip) {
   if (!trip.disclaimer) return '';
   return '<aside class="disclaimer" id="disclaimer">⚠️ ' + esc(trip.disclaimer) + '</aside>';
 }
 
-// —— 互動地圖（容器；初始化在頁面端讀 trip-data 執行） ——
-function renderMapSection(trip) {
-  var has = (trip.days || []).some(function (d) {
-    return (d.slots || []).some(function (s) {
-      return typeof s.lat === 'number' && typeof s.lng === 'number';
+// —— 離線示意動線圖：座標正規化成 SVG（等距圓柱投影，經度按緯度餘弦修正比例） ——
+function renderRouteSvg(points) {
+  if (!points.length) return '';
+  var W = 600, H = 380, P = 46;
+  var rad = Math.PI / 180;
+  var lats = points.map(function (p) { return p.lat; });
+  var lngs = points.map(function (p) { return p.lng; });
+  var minLat = Math.min.apply(null, lats), maxLat = Math.max.apply(null, lats);
+  var minLng = Math.min.apply(null, lngs), maxLng = Math.max.apply(null, lngs);
+  var kx = Math.cos(((minLat + maxLat) / 2) * rad);
+  var w = Math.max((maxLng - minLng) * kx, 1e-6), h = Math.max(maxLat - minLat, 1e-6);
+  var scale = Math.min((W - 2 * P) / w, (H - 2 * P) / h);
+  var ox = (W - w * scale) / 2, oy = (H - h * scale) / 2;
+  var xy = points.map(function (p) {
+    return [ox + (p.lng - minLng) * kx * scale, oy + (maxLat - p.lat) * scale];
+  });
+  var path = xy.map(function (c) { return c[0].toFixed(1) + ',' + c[1].toFixed(1); }).join(' ');
+  var pins = xy.map(function (c, i) {
+    return '<g><title>' + esc(points[i].name || '') + '</title>'
+      + '<circle cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/>'
+      + '<text x="' + c[0].toFixed(1) + '" y="' + (c[1] + 4.5).toFixed(1) + '" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">' + (i + 1) + '</text></g>';
+  }).join('');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="行程動線示意圖" xmlns="http://www.w3.org/2000/svg">'
+    + (xy.length > 1 ? '<polyline points="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 7" opacity="0.7"/>' : '')
+    + pins + '</svg>';
+}
+
+function collectPoints(trip) {
+  var pts = [];
+  (trip.days || []).forEach(function (d) {
+    (d.slots || []).forEach(function (s) {
+      if (typeof s.lat === 'number' && typeof s.lng === 'number') {
+        pts.push({ lat: s.lat, lng: s.lng, name: s.name || '', time: s.time || '' });
+      }
     });
   });
-  if (!has) return '';
+  return pts;
+}
+
+// —— 互動地圖（容器；初始化在頁面端讀 trip-data 執行，離線退到預渲染的 SVG 示意圖） ——
+function renderMapSection(trip) {
+  var pts = collectPoints(trip);
+  if (!pts.length) return '';
   return '<section class="sec" id="map-sec"><h2 class="sec__title">行程地圖</h2>'
-    + '<div class="map-wrap"><div id="map"></div></div>'
-    + '<p class="map-note">點地圖上的編號可開導航；地圖需連線才會顯示。</p></section>';
+    + '<div class="map-wrap"><div id="map"></div>'
+    + '<div class="map-fallback" hidden>' + renderRouteSvg(pts)
+    + '<p class="map-fallback__note">目前離線——這是依座標畫的示意動線，編號對應每日行程；連線後重新整理會載入完整地圖。</p></div></div>'
+    + '<p class="map-note">點地圖上的編號可開導航與兩點間路線；地圖需連線，離線時顯示示意動線圖。</p></section>';
 }
 
 // —— 單一行程點卡片 ——
-function slotHTML(s) {
+// id：「日索引-點索引」，給打卡與旅途中模式；prev：上一個有座標的點，給兩點間路線連結
+function slotHTML(s, id, prev) {
   var photo = safeUrl(s.photo);
   var kv = [];
   if (s.openingHours) kv.push(['🕐', s.openingHours]);
@@ -198,7 +279,13 @@ function slotHTML(s) {
       .filter(Boolean).join('・')]);
   }
   if (s.seasonal) kv.push(['🌸', s.seasonal]);
-  return '<article class="slot-card">'
+  var range = timeRangeMinutes(s.time);
+  var dirLink = (prev && typeof s.lat === 'number' && typeof s.lng === 'number')
+    ? '<a class="kv-link" href="' + esc(buildDirLink(prev.lat, prev.lng, s.lat, s.lng))
+      + '" target="_blank" rel="noopener">🗺️ 上一站到這裡的路線</a>'
+    : '';
+  return '<article class="slot-card" data-slot="' + esc(id || '') + '"'
+    + (range ? ' data-start="' + range[0] + '" data-end="' + range[1] + '"' : '') + '>'
     + '<div class="ph">'
     + '<span class="ph__name">' + esc(s.name || '') + '</span>'
     + (photo ? '<img src="' + esc(photo) + '" alt="' + esc(s.name || '') + '" loading="lazy" onerror="this.style.display=\'none\'">' : '')
@@ -207,12 +294,14 @@ function slotHTML(s) {
     + '<div class="slot-card__head">'
     + '<h4>' + esc(s.name || '') + '</h4>'
     + (typeof s.rating === 'number' ? '<span class="rating">★ ' + esc(s.rating.toFixed(1)) + '</span>' : '')
+    + '<button class="done-btn" type="button" data-done="' + esc(id || '') + '" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button>'
     + '</div>'
     + (s.time ? '<p class="slot-card__time">' + esc(s.time) + '</p>' : '')
     + (s.review ? '<p class="slot-card__review">' + esc(s.review) + '</p>' : '')
     + (kv.length ? '<ul class="kv">' + kv.map(function (x) {
         return '<li><span class="kv__ico">' + x[0] + '</span>' + esc(x[1]) + '</li>';
       }).join('') + '</ul>' : '')
+    + dirLink
     + (s.needsBooking ? '<span class="badge badge--warn">⚠️ 建議提前 ' + Number(s.leadDays || 0) + ' 天預訂</span>' : '')
     + (s.transport ? actionLinkHTML(s.transport.actionLink) : '')
     + '</div></article>';
@@ -223,6 +312,7 @@ function renderDay(day, index) {
   var head = '<div class="day__head">'
     + '<span class="day__num">Day ' + (index + 1) + '</span>'
     + '<h3 class="day__date">' + esc(shortDate(day.date)) + '（' + weekdayOf(day.date).slice(1) + '）</h3>'
+    + '<span class="day__progress" data-progress hidden></span>'
     + (day.theme ? '<p class="day__theme">' + esc(day.theme) + '</p>' : '')
     + '</div>';
 
@@ -241,11 +331,14 @@ function renderDay(day, index) {
       + '</div></div>'
     : '';
 
-  var slots = (day.slots || []).map(function (s) {
-    return '<div class="tl__slot">'
+  var prevCoord = null;
+  var slots = (day.slots || []).map(function (s, si) {
+    var html = '<div class="tl__slot">'
       + '<span class="pill pill--period">' + (PERIOD_LABEL[s.period] || '') + '</span>'
-      + slotHTML(s)
+      + slotHTML(s, index + '-' + si, prevCoord)
       + '</div>';
+    if (typeof s.lat === 'number' && typeof s.lng === 'number') prevCoord = { lat: s.lat, lng: s.lng };
+    return html;
   }).join('');
 
   var dining = (day.dining && day.dining.length)
@@ -261,7 +354,7 @@ function renderDay(day, index) {
       }).join('') + '</div>'
     : '';
 
-  return '<section class="day">' + head + tips + alts
+  return '<section class="day" data-date="' + esc(day.date || '') + '">' + head + tips + alts
     + (slots ? '<div class="tl">' + slots + '</div>' : '')
     + dining + '</section>';
 }
@@ -295,6 +388,7 @@ function renderBody(trip) {
     + renderPreTrip(trip)
     + renderTransport(trip)
     + renderHotels(trip)
+    + renderBudget(trip)
     + renderDisclaimer(trip)
     + renderMapSection(trip)
     + renderDays(trip)
@@ -313,8 +407,12 @@ module.exports = {
   renderPreTrip: renderPreTrip,
   renderTransport: renderTransport,
   renderHotels: renderHotels,
+  renderBudget: renderBudget,
   renderDisclaimer: renderDisclaimer,
   renderMapSection: renderMapSection,
+  renderRouteSvg: renderRouteSvg,
+  collectPoints: collectPoints,
+  timeRangeMinutes: timeRangeMinutes,
   renderDay: renderDay,
   renderDays: renderDays,
   renderTips: renderTips,

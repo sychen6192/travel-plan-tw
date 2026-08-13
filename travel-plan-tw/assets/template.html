@@ -87,6 +87,12 @@ img { max-width: 100%; }
   display: inline-block; background: var(--accent-soft); color: var(--accent);
   border-radius: 999px; padding: 2px 12px; font-size: 12.5px; font-weight: 700;
 }
+.chip--today { background: var(--warn-soft); color: var(--warn); }
+.ics-btn {
+  display: inline-block; margin-top: 14px; padding: 6px 16px;
+  background: var(--accent); color: var(--accent-ink);
+  border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none;
+}
 
 /* ============ 區塊 ============ */
 .sec { margin-top: 36px; }
@@ -191,9 +197,10 @@ img { max-width: 100%; }
 }
 #map { height: 340px; background: var(--accent-soft); }
 .map-note { color: var(--text-dim); font-size: 12.5px; margin-top: 8px; }
-.map-offline {
-  height: 340px; display: flex; align-items: center; justify-content: center;
-  color: var(--text-dim); font-size: 14px;
+.map-fallback { background: var(--accent-soft); }
+.map-fallback svg { display: block; width: 100%; height: auto; }
+.map-fallback__note {
+  padding: 10px 16px 12px; color: var(--text-dim); font-size: 12.5px;
 }
 .route-pin { background: none; border: none; }
 .route-pin__num {
@@ -205,9 +212,35 @@ img { max-width: 100%; }
 }
 .leaflet-popup-content { font-family: inherit; }
 
+/* ============ 預算試算 ============ */
+.budget {
+  list-style: none; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+}
+.budget__row {
+  display: flex; align-items: baseline; gap: 10px; padding: 10px 16px;
+  border-bottom: 1px solid var(--border); font-size: 14px;
+}
+.budget__row:last-child { border-bottom: none; }
+.budget__label { font-weight: 700; }
+.budget__note { color: var(--text-dim); font-size: 12.5px; }
+.budget__amount {
+  margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.budget__row--total { background: var(--accent-soft); }
+.budget__row--total .budget__amount { color: var(--accent); font-weight: 800; }
+.budget__foot { color: var(--text-dim); font-size: 12.5px; margin-top: 8px; }
+.pass-price { margin-left: 8px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.pass-note { color: var(--text-dim); font-size: 12.5px; }
+
 /* ============ 每日行程 ============ */
 .day { margin-top: 26px; }
 .day__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.day--today .day__num { background: var(--warn); color: #fff; }
+.day__progress {
+  margin-left: auto; color: var(--text-dim); font-size: 12.5px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .day__num {
   background: var(--accent); color: var(--accent-ink);
   border-radius: 999px; padding: 2px 14px; font-size: 13px; font-weight: 800;
@@ -244,6 +277,20 @@ img { max-width: 100%; }
   background: var(--bg-card); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow);
   overflow: hidden; margin-top: 8px;
+}
+.slot-card--now { border-color: var(--accent); border-width: 2px; }
+.slot-card--done { opacity: 0.55; }
+.slot-card--done .slot-card__head h4 { text-decoration: line-through; }
+.done-btn {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--border); background: transparent; color: transparent;
+  font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.done-btn:hover { border-color: var(--ok); }
+.slot-card--done .done-btn { background: var(--ok); border-color: var(--ok); color: #fff; }
+.kv-link {
+  display: inline-block; margin-top: 8px; margin-right: 10px;
+  color: var(--accent); font-size: 13px; font-weight: 700;
 }
 .ph {
   position: relative; aspect-ratio: 5 / 2;
@@ -326,6 +373,21 @@ img { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* ============ 列印（帶長輩的紙本場景）：黑白、藏互動、卡片不跨頁 ============ */
+@media print {
+  html[data-theme] {
+    --bg: #fff; --bg-card: #fff; --text: #000; --text-dim: #444;
+    --accent: #000; --accent-ink: #fff; --accent-soft: #eee; --border: #bbb;
+    --ok: #000; --ok-soft: #eee; --warn: #000; --warn-soft: #eee; --shadow: none;
+  }
+  .map-wrap, .map-note, .action-btn, .ics-btn, .done-btn, .kv-link { display: none !important; }
+  .wrap { max-width: 100%; padding: 0; }
+  .slot-card, .info-card, .tcard, .hotel, .meal, .todo__item, .alt { break-inside: avoid; }
+  .slot-card { display: block; }
+  .ph { display: none; }
+  a { color: #000; text-decoration: none; }
+}
 </style>
 </head>
 <body>
@@ -358,7 +420,10 @@ img { max-width: 100%; }
     if (typeof L !== 'undefined' && points.length) {
       initTravelMap('map', points);
     } else {
-      mapEl.outerHTML = '<div class="map-offline">目前離線，連上網路重新整理就會看到地圖</div>';
+      // 離線（Leaflet 沒載到）：改顯示 build 時預渲染的 SVG 示意動線圖
+      var fb = document.querySelector('.map-fallback');
+      mapEl.remove();
+      if (fb) fb.hidden = false;
     }
   }
 
@@ -374,6 +439,54 @@ img { max-width: 100%; }
       try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
     });
   });
+
+  // 旅途中模式：行程期間高亮「今天」與現在時段的行程點
+  var now = new Date();
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var todayISO = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+  var nowMin = now.getHours() * 60 + now.getMinutes();
+  document.querySelectorAll('.day[data-date]').forEach(function (dayEl) {
+    if (dayEl.dataset.date !== todayISO) return;
+    dayEl.classList.add('day--today');
+    var head = dayEl.querySelector('.day__head');
+    if (head) {
+      var chip = document.createElement('span');
+      chip.className = 'chip chip--today';
+      chip.textContent = '今天';
+      head.insertBefore(chip, head.querySelector('.day__progress'));
+    }
+    dayEl.querySelectorAll('.slot-card[data-start]').forEach(function (card) {
+      if (nowMin >= +card.dataset.start && nowMin <= +card.dataset.end) {
+        card.classList.add('slot-card--now');
+      }
+    });
+  });
+
+  // 打卡：行程點劃掉＋每日進度，同樣記在 localStorage
+  var doneKey = 'travel-plan-tw:done:' + (trip.title || location.pathname);
+  var doneMap = {};
+  try { doneMap = JSON.parse(localStorage.getItem(doneKey) || '{}'); } catch (e) {}
+  function refreshProgress() {
+    document.querySelectorAll('.day[data-date]').forEach(function (dayEl) {
+      var cards = dayEl.querySelectorAll('.slot-card[data-slot]');
+      var done = dayEl.querySelectorAll('.slot-card--done').length;
+      var out = dayEl.querySelector('[data-progress]');
+      if (!out || !cards.length) return;
+      out.hidden = done === 0;
+      out.textContent = '打卡 ' + done + '/' + cards.length;
+    });
+  }
+  document.querySelectorAll('.done-btn[data-done]').forEach(function (btn) {
+    var card = btn.closest('.slot-card');
+    if (doneMap[btn.dataset.done]) card.classList.add('slot-card--done');
+    btn.addEventListener('click', function () {
+      var on = card.classList.toggle('slot-card--done');
+      doneMap[btn.dataset.done] = on;
+      try { localStorage.setItem(doneKey, JSON.stringify(doneMap)); } catch (e) {}
+      refreshProgress();
+    });
+  });
+  refreshProgress();
 })();
 </script>
 </body>

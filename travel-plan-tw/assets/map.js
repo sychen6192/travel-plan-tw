@@ -38,6 +38,15 @@ function buildMapAppLinks(lat, lng, label) {
   return isInChinaBBox(lat, lng) ? [amap, google] : [google];
 }
 
+// 兩點間路線連結（Google Maps URLs 官方免 key 規範，預設大眾運輸）。
+// 跟上面的點位連結同類：只是「打開地圖看路線」，不承載即時資料主張。
+function buildDirLink(fromLat, fromLng, toLat, toLng) {
+  return 'https://www.google.com/maps/dir/?api=1'
+    + '&origin=' + fromLat + ',' + fromLng
+    + '&destination=' + toLat + ',' + toLng
+    + '&travelmode=transit';
+}
+
 // —— GCJ-02 → WGS-84 座標轉換 ——
 // 中國的地圖服務（高德／騰訊）與許多中文網路來源給的是 GCJ-02（國測局偏移座標），
 // 直接畫在 OSM（WGS-84）圖磚上會偏移一百到幾百公尺。規劃中國行程時，
@@ -114,6 +123,7 @@ function initTravelMap(elementId, points, opts) {
       iconAnchor: [14, 14],
     });
     var navLinks = [{ label: '導航', url: buildNavLink(p.lat, p.lng, p.name, ua) }]
+      .concat(i > 0 ? [{ label: '上一站到這裡', url: buildDirLink(points[i - 1].lat, points[i - 1].lng, p.lat, p.lng) }] : [])
       .concat(buildMapAppLinks(p.lat, p.lng, p.name));
     L.marker([p.lat, p.lng], { icon: icon }).addTo(map).bindPopup(
       '<b>' + (i + 1) + '. ' + escapeHTML(p.name) + '</b><br>'
@@ -137,6 +147,7 @@ if (typeof module !== 'undefined' && module.exports) {
     escapeHTML: escapeHTML,
     buildNavLink: buildNavLink,
     buildMapAppLinks: buildMapAppLinks,
+    buildDirLink: buildDirLink,
     isInChinaBBox: isInChinaBBox,
     isInTaiwanBBox: isInTaiwanBBox,
     routeCoordinates: routeCoordinates,

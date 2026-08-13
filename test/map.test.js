@@ -62,6 +62,14 @@ test('gcj02ToWgs84：北京點會位移、台北與倫敦原樣回傳', function
   assert.deepStrictEqual(m.gcj02ToWgs84(LONDON.lat, LONDON.lng), LONDON);
 });
 
+test('buildDirLink：Google Maps 官方 dir 規範、大眾運輸模式', function () {
+  var url = m.buildDirLink(22.9975, 120.2025, 23.0016, 120.1606);
+  assert.match(url, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1/);
+  assert.match(url, /origin=22\.9975,120\.2025/);
+  assert.match(url, /destination=23\.0016,120\.1606/);
+  assert.match(url, /travelmode=transit/);
+});
+
 test('routeCoordinates 依序輸出 [lat,lng]', function () {
   assert.deepStrictEqual(
     m.routeCoordinates([{ lat: 1, lng: 2 }, { lat: 3, lng: 4 }]),

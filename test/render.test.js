@@ -135,6 +135,71 @@ test('safeUrl 只放行 http(s)', function () {
   assert.strictEqual(r.safeUrl('data:text/html,x'), '');
 });
 
+test('renderRouteSvg：編號點落在 viewBox 內、有依序虛線', function () {
+  var svg = r.renderRouteSvg([
+    { lat: 22.9975, lng: 120.2025, name: '赤崁樓' },
+    { lat: 23.0016, lng: 120.1606, name: '安平古堡' },
+  ]);
+  assert.strictEqual((svg.match(/<circle/g) || []).length, 2);
+  assert.match(svg, /<polyline/);
+  assert.match(svg, /viewBox="0 0 600 380"/);
+  var coords = [];
+  svg.replace(/cx="([\d.]+)" cy="([\d.]+)"/g, function (_, x, y) { coords.push([+x, +y]); return ''; });
+  coords.forEach(function (c) {
+    assert.ok(c[0] >= 0 && c[0] <= 600 && c[1] >= 0 && c[1] <= 380, '點超出 viewBox：' + c);
+  });
+  assert.match(r.renderRouteSvg([{ lat: 25, lng: 121.5, name: '單點' }]), /<circle/);
+});
+
+test('renderMapSection：含隱藏的 SVG 離線備援', function () {
+  var html = r.renderMapSection(goodTrip());
+  assert.match(html, /map-fallback" hidden/);
+  assert.match(html, /<svg/);
+});
+
+test('renderBudget：項目、總計、註記；沒資料整段不出現', function () {
+  var html = r.renderBudget({ budget: {
+    items: [{ label: '高鐵來回', amount: '約 NT$2,700', note: '早鳥 8 折' }],
+    total: '約 NT$11,000／人', note: '兩人同行、不含購物',
+  } });
+  assert.match(html, /預算試算/);
+  assert.match(html, /高鐵來回/);
+  assert.match(html, /NT\$11,000／人/);
+  assert.strictEqual(r.renderBudget({}), '');
+});
+
+test('preTrip.passes：周遊券卡片', function () {
+  var html = r.renderPreTrip({ preTrip: { passes: [
+    { name: 'Yui-Rail 一日券', price: '¥800（約 NT$170）', note: '單軌電車坐到飽' },
+  ] } });
+  assert.match(html, /交通票券與周遊券/);
+  assert.match(html, /Yui-Rail/);
+});
+
+test('頁首有「加入行事曆」按鈕（data URI 的 .ics）', function () {
+  var html = r.renderHeader(goodTrip());
+  assert.match(html, /加入行事曆/);
+  assert.match(html, /data:text\/calendar/);
+});
+
+test('旅途中模式的資料屬性與打卡按鈕', function () {
+  var html = r.renderDay(goodTrip().days[0], 0);
+  assert.match(html, /data-date="2026-10-10"/);
+  assert.match(html, /data-slot="0-0"/);
+  assert.match(html, /data-start="540" data-end="630"/);
+  assert.match(html, /done-btn/);
+});
+
+test('第二個點有「上一站到這裡的路線」連結、第一個點沒有', function () {
+  var day = goodTrip().days[0];
+  day.slots.push({ period: 'noon', name: '林百貨', time: '14:00–15:30', lat: 22.992, lng: 120.1993 });
+  var html = r.renderDay(day, 0);
+  var first = html.indexOf('上一站到這裡的路線');
+  assert.ok(first !== -1, '第二個點要有路線連結');
+  assert.ok(html.indexOf('maps/dir/?api=1') !== -1);
+  assert.ok(first > html.indexOf('data-slot="0-1"'), '路線連結只該出現在第二個點');
+});
+
 test('renderBody：組得出完整頁，含免責聲明與地圖區', function () {
   var html = r.renderBody(goodTrip());
   assert.match(html, /disclaimer/);
