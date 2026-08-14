@@ -8,7 +8,7 @@
 
 台灣版的旅遊行程視覺化 Skill，給 Claude Code 使用（Codex 等其他 Agent 也裝得起來）
 
-[![tests](https://github.com/sychen6192/travel-plan-skill/actions/workflows/test.yml/badge.svg)](https://github.com/sychen6192/travel-plan-skill/actions/workflows/test.yml)
+[![tests](https://github.com/sychen6192/travel-plan-tw/actions/workflows/test.yml/badge.svg)](https://github.com/sychen6192/travel-plan-tw/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![output: single-file HTML](https://img.shields.io/badge/output-single--file%20HTML-ff7a59?style=flat-square)](#產出長什麼樣)
 
@@ -38,13 +38,20 @@
 | 旅途中 | 靜態頁 | 行程當天自動高亮「今天」與現在時段、行程點可打卡劃掉（記在瀏覽器） |
 | 行事曆 | 無 | 頁首一鍵下載 .ics，匯入 Google 行事曆 |
 | 列印 | 無 | 黑白列印樣式（帶長輩的紙本場景） |
-| 測試 CI | 只有 star 曲線圖的排程 | GitHub Actions 跑 61 個單元測試＋兩個範例端到端 |
+| 測試 CI | 只有 star 曲線圖的排程 | GitHub Actions 跑 64 個單元測試＋兩個範例端到端 |
 
 保留原版的關鍵資產：資料與呈現分離（trip JSON 內嵌成品頁）、契約機械檢核、WGS-84 座標紅線與 GCJ-02 轉換（去中國玩用得到）、誠實的「離線可讀」表述、涵蓋全部資訊的免責聲明。
 
 ## 怎麼用
 
-裝好之後（見 [INSTALL.md](INSTALL.md)），在 Claude Code 裡直接說：
+安裝只要兩行（其他裝法見 [INSTALL.md](INSTALL.md)）：
+
+```
+/plugin marketplace add sychen6192/travel-plan-tw
+/plugin install travel-plan-tw@travel-plan-tw
+```
+
+然後在 Claude Code 裡直接說：
 
 - 「幫我排台南三天兩夜」——從頭規劃，先在對話裡跟你確認逐日計畫，確認後才出頁面。
 - 「這是我的東京行程（貼上文字），幫我做成網頁」——直接視覺化，順便給你幾條克制的建議。
@@ -77,7 +84,7 @@
 node --test test/*.test.js
 ```
 
-61 個測試涵蓋日期計算、導航連結境內外分流、GCJ-02 轉換、公休日與營業時間解析、各區塊渲染與 XSS 跳脫、SVG 座標正規化、ICS 折行、組裝與注入防護、契約檢核規則。CI 於每次 push 全部重跑並對兩個範例做端到端 build → validate。想跑「有裝／沒裝 skill」的產出對比，題組在 [`evals/evals.json`](evals/evals.json)，配 skill-creator 的評測流程使用。
+64 個測試涵蓋日期計算、導航連結境內外分流、GCJ-02 轉換、公休日與營業時間解析、各區塊渲染與 XSS 跳脫、SVG 座標正規化、ICS 折行、組裝與注入防護、契約檢核規則。CI 於每次 push 全部重跑並對兩個範例做端到端 build → validate。想跑「有裝／沒裝 skill」的產出對比，題組在 [`evals/evals.json`](evals/evals.json)，配 skill-creator 的評測流程使用。
 
 ## 開發文件
 
