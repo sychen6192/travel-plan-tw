@@ -22,6 +22,20 @@ test('parseWeekdaySpec：週X休、只開週X、範圍、解析不了回 null', 
   assert.strictEqual(v.parseWeekdaySpec(''), null);
 });
 
+test('帶限定詞的公休不機械展開（不誤殺）', function () {
+  assert.strictEqual(v.parseWeekdaySpec('12 月第一個週三、四休（請以官網為準）'), null);
+  assert.strictEqual(v.parseWeekdaySpec('隔週二休'), null);
+  assert.strictEqual(v.parseWeekdaySpec('不定休'), null);
+  // 2026-12-16 是 12 月第三個週三：排美麗海不該報公休撞期
+  var out = v.validateTrip({
+    title: 'X', startDate: '2026-12-16',
+    disclaimer: '本頁全部資訊為 AI 整理的參考，可能不準確或過時，請以官方公告為準。',
+    days: [{ date: '2026-12-16', slots: [{ period: 'morning', name: '美麗海水族館',
+      lat: 26.6939, lng: 127.8779, closedDays: '12 月第一個週三、四休' }] }],
+  });
+  assert.deepStrictEqual(out.errors, []);
+});
+
 test('weekdayConflict：撞到公休回訊息、沒撞回 null', function () {
   // 2026-11-06 是週五
   assert.match(v.weekdayConflict('2026-11-06', { closed: [5] }), /週五公休/);

@@ -3,7 +3,10 @@
 
 var computeReminders = require('./reminders.js').computeReminders;
 var buildDirLink = require('./map.js').buildDirLink;
-var buildICS = require('./ics.js').buildICS;
+var icsEngine = require('./ics.js');
+var buildICS = icsEngine.buildICS;
+// 時間區段解析與 ics.js 共用同一份（同 regex、同「沒寫結束抓一小時」、同跨夜規則）
+var timeRangeMinutes = icsEngine.parseRange;
 
 // HTML 跳脫。map.js 也有一份，屬刻意重複——兩檔各自獨立，別合併。
 function esc(s) {
@@ -33,16 +36,6 @@ function shortDate(iso) {
 }
 
 var PERIOD_LABEL = { morning: '上午', noon: '下午', evening: '晚上' };
-
-// 「09:00–12:00」→ [540, 720]；解析不了回 null（旅途中模式的高亮用）
-function timeRangeMinutes(str) {
-  var m = /(\d{1,2}):(\d{2})(?:\s*[–\-~〜到至]\s*(\d{1,2}):(\d{2}))?/.exec(String(str || ''));
-  if (!m) return null;
-  var a = +m[1] * 60 + +m[2];
-  var b = m[3] ? +m[3] * 60 + +m[4] : a + 60;
-  if (b <= a) b += 1440;
-  return [a, b];
-}
 
 var KIND_LABEL = {
   flight: '✈️ 航班', hsr: '🚄 高鐵', tra: '🚆 台鐵',

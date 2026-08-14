@@ -26,12 +26,12 @@
 
 ## Task 4：template.html——設計系統與六主題
 
-- 產出：`travel-plan-tw/assets/template.html`。佔位符：`{{TITLE}}`、`{{THEME}}`、`{{BODY}}`、`{{TRIP_JSON}}`、`{{MAP_JS}}`、`{{BOOT_JS}}`。完整 CSS 設計系統：tokens、六主題（`html[data-theme=…]`）、RWD 斷點（≥768px 加寬 920px、卡片網格）、圖片固定比例 + onerror 降級、徽章系統、Leaflet 容器樣式。瀏覽器端只跑：地圖初始化（讀 trip-data）+ 清單勾選狀態存 localStorage。
+- 產出：`travel-plan-tw/assets/template.html`。佔位符：`{{TITLE}}`、`{{THEME}}`、`{{BODY}}`、`{{TRIP_JSON}}`、`{{MAP_JS}}`（實作定案：boot JS 屬版面增強、直接寫死在樣板裡，不設 `{{BOOT_JS}}` 佔位符）。完整 CSS 設計系統：tokens、六主題（`html[data-theme=…]`）、RWD 斷點（≥768px 加寬 920px、卡片網格）、圖片固定比例 + onerror 降級、徽章系統、Leaflet 容器樣式。瀏覽器端只跑：地圖初始化（讀 trip-data）+ 清單勾選狀態存 localStorage。
 - 驗證：併入 Task 5 的 build 測試與 Task 8 的截圖檢視。
 
 ## Task 5：build.js——機械組裝 CLI
 
-- 產出：`travel-plan-tw/assets/build.js`。用法 `node build.js <trip.json> [-o out.html] [--theme name]`。流程：讀 trip → `renderBody` 預渲染 → 注入樣板 → 內嵌 trip JSON（跳脫 `</script`）→ 內聯 map.js → 未給 `-o` 時輸出 `<title>-旅遊行程.html`。主題未指定時依行程標題雜湊輪替六主題（同行程重跑結果穩定）。
+- 產出：`travel-plan-tw/assets/build.js`。用法 `node build.js <trip.json> [-o out.html] [--theme name]`。流程：讀 trip → `renderBody` 預渲染 → 注入樣板 → 內嵌 trip JSON（跳脫 `</script`）→ 內聯 map.js → 未給 `-o` 時輸出以行程標題命名的檔案（實作定案：`<標題>.html`，標題本身已含「N 天 N 夜」，再加後綴是冗字）。主題未指定時依行程標題雜湊輪替六主題（同行程重跑結果穩定）。
 - 驗證：`test/build.test.js`——組出的 HTML 含 trip-data 可解析、data-theme 正確、內聯了 `initTravelMap`、`</script>` 注入攻擊被跳脫。
 
 ## Task 6：validate.js——契約機械檢核

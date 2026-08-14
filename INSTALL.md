@@ -7,27 +7,38 @@
 - **Claude Code**：Anthropic 的 AI 終端機工具，[官方安裝說明](https://code.claude.com/docs)。
 - **Node.js**：組裝與檢核腳本要用（版本 18 以上即可）。到 [nodejs.org](https://nodejs.org/) 下載 LTS 版一路下一步。裝好後打開終端機輸入 `node --version`，有跳出版本號就成功。
 
-## 安裝步驟（Mac / Linux）
+## 最快的裝法（推薦）：plugin 兩行指令
+
+打開 Claude Code，輸入這兩行（第二行會跳出安裝確認，選好範圍按下去就好；若提示 `Run /reload-plugins to activate.` 就照做）：
+
+```
+/plugin marketplace add sychen6192/travel-plan-tw
+/plugin install travel-plan-tw@travel-plan-tw
+```
+
+之後有更新，跑 `/plugin marketplace update` 就會拉到最新版。不想用 plugin、或要裝到 Codex 等其他環境，才需要走下面的手動裝法。
+
+## 手動裝法（Mac / Linux）
 
 ```bash
 # 1. 下載這個專案
-git clone https://github.com/sychen6192/travel-plan-skill.git
+git clone https://github.com/sychen6192/travel-plan-tw.git
 
 # 2. 把 skill 連進 Claude Code 的 skills 資料夾
 mkdir -p ~/.claude/skills
-ln -s "$(pwd)/travel-plan-skill/travel-plan-tw" ~/.claude/skills/travel-plan-tw
+ln -s "$(pwd)/travel-plan-tw/travel-plan-tw" ~/.claude/skills/travel-plan-tw
 ```
 
-## 安裝步驟（Windows）
+## 手動裝法（Windows）
 
 用「以系統管理員身分執行」打開 PowerShell：
 
 ```powershell
-git clone https://github.com/sychen6192/travel-plan-skill.git
+git clone https://github.com/sychen6192/travel-plan-tw.git
 New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\skills" | Out-Null
 New-Item -ItemType SymbolicLink `
   -Path "$env:USERPROFILE\.claude\skills\travel-plan-tw" `
-  -Target "$PWD\travel-plan-skill\travel-plan-tw"
+  -Target "$PWD\travel-plan-tw\travel-plan-tw"
 ```
 
 沒辦法建符號連結的話，直接把 `travel-plan-tw` 整個資料夾複製到 `C:\Users\你的名字\.claude\skills\` 底下也行（之後更新要重複製一次）。
