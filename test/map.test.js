@@ -44,6 +44,29 @@ test('isInTaiwanBBox／isInChinaBBox：台灣不算進中國偏移區', function
   assert.strictEqual(m.isInTaiwanBBox(BEIJING.lat, BEIJING.lng), false);
 });
 
+test('日韓港澳不算中國偏移區：Google 優先、座標不平移', function () {
+  var spots = [
+    ['沖繩那霸', 26.2124, 127.6809],
+    ['石垣島', 24.3448, 124.1572],
+    ['九州福岡', 33.5902, 130.4017],
+    ['首爾', 37.5665, 126.978],
+    ['濟州', 33.4996, 126.5312],
+    ['香港尖沙咀', 22.2988, 114.1722],
+    ['澳門', 22.1899, 113.5439],
+  ];
+  spots.forEach(function (s) {
+    assert.strictEqual(m.isInChinaBBox(s[1], s[2]), false, s[0] + ' 不該算中國');
+    var links = m.buildMapAppLinks(s[1], s[2], s[0]);
+    assert.strictEqual(links[0].label, 'Google 地圖', s[0] + ' 要 Google 優先');
+    assert.deepStrictEqual(m.gcj02ToWgs84(s[1], s[2]), { lat: s[1], lng: s[2] }, s[0] + ' 座標不得平移');
+  });
+  // 中國大陸維持原判斷
+  [['上海', 31.2304, 121.4737], ['深圳市區', 22.5431, 114.0579], ['青島', 36.0671, 120.3826]]
+    .forEach(function (s) {
+      assert.strictEqual(m.isInChinaBBox(s[1], s[2]), true, s[0] + ' 應算中國');
+    });
+});
+
 test('離島與海峽對岸分得開：金門馬祖算台灣，廈門福州算中國', function () {
   assert.strictEqual(m.isInTaiwanBBox(24.44, 118.32), true, '金門');
   assert.strictEqual(m.isInTaiwanBBox(26.16, 119.93), true, '馬祖南竿');

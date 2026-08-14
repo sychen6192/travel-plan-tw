@@ -23,7 +23,7 @@
 ## 測試
 
 ```bash
-node --test test/*.test.js                      # 38 個單元測試
+node --test test/*.test.js                      # 全部單元測試（數量以 CI 綠燈為準）
 node travel-plan-tw/assets/build.js samples/tainan-3d2n.trip.json -o /tmp/t.html
 node travel-plan-tw/assets/validate.js /tmp/t.html   # 端到端
 ```

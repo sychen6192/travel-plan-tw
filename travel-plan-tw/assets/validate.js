@@ -29,6 +29,9 @@ function expandDaySeg(seg) {
 function parseWeekdaySpec(str) {
   if (!str) return null;
   var s = String(str);
+  // 帶限定詞的公休（「12 月第一個週三」「隔週二」「不定休」）語意比「每週」窄，
+  // 機械展開成每週必誤殺——照紅線跳過不判。
+  if (/第\s*[一二三四五12345]\s*個|隔週|單週|雙週|每月|不定休|國定假日|連假/.test(s)) return null;
   var mo = s.match(/只(?:開|營業)([^。;；]*)/);
   if (mo) {
     var d = expandDaySeg(mo[1]);

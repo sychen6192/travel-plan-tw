@@ -76,4 +76,9 @@ function buildICS(trip) {
   return all.map(foldLine).join('\r\n') + '\r\n';
 }
 
-module.exports = { buildICS: buildICS, icsEscape: icsEscape, foldLine: foldLine };
+module.exports = {
+  buildICS: buildICS,
+  icsEscape: icsEscape,
+  foldLine: foldLine,
+  parseRange: parseRange,
+};

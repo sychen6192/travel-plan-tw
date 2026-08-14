@@ -90,7 +90,7 @@
 1. 頁首：行程標題、日期、摘要
 2. 出發前待辦清單（依截止日排序、可勾選）
 3. 行前須知：天氣與警特報、穿搭、**入境與簽證**、支付、必備 App、購票時機
-4. 交通票券：已訂高亮；未訂給 3–5 個待選班次（航班／高鐵／台鐵…）
+4. 交通票券：已訂高亮；未訂給待選班次（出國航班 3–5 個、國內班次時段 2–3 個——國內選擇單純，硬湊五個是噪音）
 5. 住宿建議：片區 + 三檔價位
 6. 免責聲明（顯著）
 7. 互動地圖：編號點、依序虛線、彈窗導航連結
@@ -129,7 +129,7 @@ SKILL.md 只放流程與指路；欄位細節、調查方法放 references 按�
 ## 測試策略
 
 - `node --test test/*.test.js`：純函式全覆蓋——提醒日期計算、導航連結（境內外分流）、GCJ-02 轉換、render 各區塊（給資料→驗 HTML 字串含關鍵內容與跳脫）、build 組裝（產物含 trip-data／內聯引擎／主題屬性）、validate 規則。
-- 端到端：用真實範例（台南 3 天 2 夜）跑 build → validate 通過 → Playwright 以 375px 與 1280px 截圖人工檢視版面。
+- 端到端：用真實範例（台南 3 天 2 夜）跑 build → validate 通過 → Playwright 以 375px 與 1280px 截圖人工檢視版面（人工步驟，截圖不留存於 repo；方法記在 CLAUDE.md 的測試節）。
 
 ## 不做（YAGNI）
 
@@ -172,7 +172,7 @@ MIT 授權。改作自 zexuanw958-svg/travel-plan-viz（MIT），LICENSE 保留�
 ### D. 工程與門面
 
 - **測試 CI**（原版沒有）：GitHub Actions 跑全部單元測試＋兩個範例的 build→validate 端到端。
-- **沖繩 4 天 3 夜國際範例**：展示航班待選、入境準備（免簽/Visit Japan Web/駕照日文譯本）、周遊券、預算、日圓換算——台南範例沒吃到的欄位全吃到。
+- **沖繩 4 天 3 夜國際範例**：展示台南範例沒吃到的國際欄位——航班待選、入境準備（免簽/Visit Japan Web/駕照日文譯本）、周遊券、預算、日圓換算、訂票徽章。`photo` 與 `actionLink` 仍不在任何範例：前者因開發環境網路政策擋 Wikimedia、驗證不了就照契約省略（本機實際使用時會走完整驗證流程），後者依契約本來就只在使用者裝了官方 skill 時出現。
 - **evals/evals.json**：skill-creator 格式的評測題組（從頭規劃/文字轉頁面/舊檔迭代），供本機跑有裝/沒裝對比。
 - **references/porting.md**：通用移植提示詞（新管線版：模型只寫 trip.json，build/validate 交給 Node）。
 - README 補功能對照與英文摘要。
@@ -180,3 +180,27 @@ MIT 授權。改作自 zexuanw958-svg/travel-plan-viz（MIT），LICENSE 保留�
 ### 維持不做
 
 即時票價、代訂、後端、PWA/Service Worker、自動加總預算（金額是參考區間，加總會假精確）。
+
+---
+
+## 實作後演進（2026-08-14 第三輪：安裝回饋與雙軸審查修正）
+
+### 安裝回饋（Hermes skill manager 實裝）
+
+- `build.js` 的「下一步」提示改為 `nextStepHint` 純函式：cwd 不在 skill 目錄樹下時印絕對路徑（原本 `path.relative` 會吐 `../home/...`），路徑與檔名一律加引號（中文行程名幾乎都有空格）。
+- 明文化 `<skill目錄>` 佔位符歸屬：Agent 執行時代入，安裝工具不需要也不建議改寫檔案內容（非冪等）；porting.md 新增給安裝工具的一節。
+
+### 雙軸審查（Matt Pocock code-review skill：Standards＋Spec 平行子代理）修正
+
+- **中國範圍框排除日韓港澳**：傳統 GCJ 大框把沖繩、九州、南韓、港澳掃進去，導致沖繩範例地圖彈窗高德優先、座標若經轉換會被錯誤平移約 400 公尺。`isInChinaBBox` 加上日本（本土＋琉球弧）、南韓（含濟州）、港澳排除框；海上邊界零星誤差（舟山東極島、深圳羅湖貼香港）影響僅止於連結排序，已註記。測試補齊那霸、石垣、福岡、首爾、濟州、香港、澳門與上海、深圳、青島對照組。
+- **公休解析限定詞防誤殺**：「12 月第一個週三、四休」這類帶限定詞（第 N 個、隔週、單週雙週、每月、不定休）的字串語意比「每週」窄，機械展開必誤殺，一律回 null 跳過——「解析不了就跳過」紅線延伸到「解析得了但語意更窄」。
+- **樣板死選擇器**：桌面 `@media` 的 `.map-offline` 是第二輪改名 `map-fallback` 的殘留，移除。
+- **時間區段解析去重**：render.js 與 ics.js 逐字同形的 parseRange 合併為 ics.js 一份匯出共用（escapeHTML 雙份的「瀏覽器／Node 分離」豁免理由不適用這對——兩者都只跑 Node）。
+- **範例修正**：沖繩移除違反契約「沒用到整個省略」的空 `dataSources`；美麗海掛上 `needsBooking`（優惠票提前買），訂票徽章自此在成品範例中有實例。
+- **文件校正**：CLAUDE.md 測試數改為「以 CI 為準」（避免再次失準）；README 英文段補 plugin 安裝；本 spec 的待選班次數字（國內 2–3）與截圖驗證表述向實作對齊；實作計畫 Task 4／5 與實作的偏差（`{{BOOT_JS}}` 佔位符、預設檔名後綴）在計畫內註記定案。
+- **審查判定不動的項目**：`THEMES`／星期名稱陣列在 build 與 validate 各一份（為換一個 6 字串常數把 validate 綁進整條 render 依賴鏈不划算）；座標以散裝參數／陣列／物件三形態流動（Fowler Data Clumps，大改不值當下做，validate 的越界檢查已擋住主要風險）；`initTravelMap` 的 `opts.tileUrl`（承自原版的圖磚替換口，離線區域鏡像源實際用得到）。
+
+### 規格回補（第二輪之後的 scope 擴充，正式納入）
+
+- `.claude-plugin/marketplace.json`：以 `strict: false` 直接宣告 skills 路徑，Claude Code 使用者兩行安裝（`/plugin marketplace add sychen6192/travel-plan-tw` → `/plugin install travel-plan-tw@travel-plan-tw`）。
+- `validate.js` CLI 同時接受成品 `.html` 與 `trip.json`（寫資料階段就能自檢，不用先 build）。
