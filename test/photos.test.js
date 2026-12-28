@@ -132,8 +132,9 @@ test('授權標示：作者的完整要求留著，看不見的字元拿掉', as
   assert.strictEqual(hit.about, '安平古堡');
 });
 
-test('有設 HTTPS_PROXY 就走代理，被擋下會說是代理擋的', async function (t) {
-  var asked = [], server = require('node:http').createServer();
+// 維基對沒附聯絡方式的程式一分鐘只給 10 次。這一題走真的連線程式，用本機的假代理接，不會連出去
+test('有設 HTTPS_PROXY 就走代理，被擋下會說是代理擋的；一分鐘最多查 10 次', async function (t) {
+  var naps = noNap(t), asked = [], server = require('node:http').createServer();
   server.on('connect', function (req, socket) { asked.push(req.url); socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); });
   await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
   var old = process.env.HTTPS_PROXY;
@@ -141,6 +142,11 @@ test('有設 HTTPS_PROXY 就走代理，被擋下會說是代理擋的', async f
   t.after(function () { server.close(); if (old === undefined) delete process.env.HTTPS_PROXY; else process.env.HTTPS_PROXY = old; });
   await assert.rejects(p.search('x'), /代理伺服器.*403/);
   assert.deepStrictEqual(asked, ['commons.wikimedia.org:443']);
+  for (var i = 0; i < 9; i++) await assert.rejects(p.search('x'), /403/);
+  assert.deepStrictEqual(naps, [], '前 10 次不用等');
+  await assert.rejects(p.search('x'), /403/);
+  assert.strictEqual(naps.length, 1);
+  assert.ok(naps[0] > 50 && naps[0] <= 60, '第 11 次要等第 1 次滿一分鐘，等了 ' + naps[0]);
 });
 
 test('fill 補授權、標出查無此檔；suggest 替沒照片的找候選', async function () {

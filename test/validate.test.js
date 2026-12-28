@@ -151,6 +151,7 @@ test('鐵路開賣日：週六是 29 天前、週日是 30 天前，寫錯會提
   assert.match(rail('2027-03-12', { item: '高鐵早鳥票開搶', leadDays: 28 })[0], /補上 "opens": true/, '寫的是開賣，卻會顯示成「最晚這天」');
   assert.match(rail('2027-03-12', { item: 'SHIBUYA SKY 夕陽場開賣', leadDays: 14 })[0], /補上 "opens": true/);
   assert.deepStrictEqual(rail('2027-03-12', { item: '先註冊好台鐵會員，隔天零點就開賣', leadDays: 29 }), [], '開賣前的準備有期限，不是開賣日');
+  assert.deepStrictEqual(rail('2027-03-12', { item: '確認花火大會門票哪天開賣', leadDays: 60 }), [], '去查哪天開賣，也不是開賣日');
   assert.deepStrictEqual(rail('2027-03-13', { item: '預約奇美博物館', leadDays: 14, opens: true }), [], '不是鐵路就不管');
 });
 

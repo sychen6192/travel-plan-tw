@@ -313,8 +313,8 @@ function checkTodos(t, out, opts) {
     if (r.leadDays !== undefined && !(r.leadDays >= 0 && r.leadDays <= 730 && r.leadDays % 1 === 0)) {
       out.errors.push('reminders[' + i + '].leadDays 要是 0 到 730 的整數，現在是 ' + r.leadDays);
     }
-    // 「先註冊好會員，隔天零點就開賣」是開賣前的期限，不算
-    if (!r.opens && /(開賣|開搶|搶票|開放(訂|預|購).{0,2})$/.test(r.item || '') && !/就開|註冊|會員/.test(r.item)) {
+    // 「先註冊好會員，隔天零點就開賣」「確認門票哪天開賣」說的不是開賣那一刻，不算
+    if (!r.opens && /(開賣|開搶|搶票|開放(訂|預|購).{0,2})$/.test(r.item || '') && !/就開|註冊|會員|哪天|何時|時候|幾點/.test(r.item)) {
       out.warnings.push(at + ' 寫的是開賣日，補上 "opens": true，頁面和行事曆才會說「開放」，不然會變成「最晚這天」');
     }
     if (r.time && parse.parseStart(r.time) === null) out.warnings.push(at + ' time「' + r.time + '」看不懂，要寫成 10:00 這樣的台灣時間');

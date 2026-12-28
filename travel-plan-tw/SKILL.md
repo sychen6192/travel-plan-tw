@@ -55,7 +55,7 @@ metadata:
 
 讀 [references/page-contract.md](references/page-contract.md)，照契約存成 `<行程名>.trip.json`。
 
-連得到網路就順手配照片。先跑一次看候選，把確定是那個地方的填進 `photo`，再跑一次補授權標示；連不上就略過，頁面不會留空框。
+連得到網路就順手配照片。先跑一次看候選，把確定是那個地方的填進 `photo`，再跑一次補授權標示；連不上就略過，頁面不會留空框。站多的時候它會停下來等額度，逾時設三分鐘。
 
 ```bash
 node "<skill>/assets/photos.js" "<行程名>.trip.json"

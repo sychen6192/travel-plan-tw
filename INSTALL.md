@@ -70,7 +70,13 @@ iPhone 從「檔案」或 LINE 點開 HTML 只是預覽，不會執行程式。�
 沒連上網路，或圖資單位暫時連不上，頁面會留在示意圖。連上後重新整理就好。
 
 **頁面上沒有照片。**
-照片是到 Wikimedia Commons 找的，Claude 執行的環境要連得到 `commons.wikimedia.org`。Claude 網頁版在設定的 Capabilities 裡，把它加進「Allow network egress」允許的網域（團隊方案要請管理員加）；Claude Code 雲端版在環境設定的網路存取裡加；裝在自己電腦上的不用設定。冷門的地方本來就可能沒有照片。
+照片是到 Wikimedia Commons 找的，冷門的地方本來就可能沒有。另外，Claude 執行的環境要連得到 `commons.wikimedia.org`：
+
+- 裝在自己電腦上：不用設定。
+- Claude Code 雲端版：在環境設定的網路存取裡加上這個網域。
+- Claude 網頁版：團隊與企業方案請管理員在組織設定的 Capabilities 裡加；個人方案的官方說明沒有提到能不能加。
+
+看到「暫時不給查」，是短時間內查太多次，過幾分鐘再請 Claude 補就好。
 
 **想移除。**
 Claude Code 輸入 `/plugin uninstall travel-plan-tw@travel-plan-tw`。產生過的行程頁是獨立的檔案，不會受影響。

@@ -7,7 +7,13 @@ var http = require('http');
 var https = require('https');
 
 var API = 'https://commons.wikimedia.org/w/api.php';
-var AGENT = 'itinerary-photo-check/1.0 (Node.js)'; // 維基要求程式報上名字；用通用名稱，不帶使用者的資料
+
+// 維基要自動程式在名稱裡附上聯絡方式（網址或信箱）。沒附的一分鐘只給查 10 次，附了有 200 次：
+// https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
+// 要放寬就填這個工具的專案網址；不要填使用者的資料
+var CONTACT = '';
+var AGENT = 'itinerary-photo-check/1.0 (' + (CONTACT || 'Node.js') + ')';
+var PER_MINUTE = CONTACT ? 200 : 10;
 
 // 維基只對固定幾種寬度預先做好縮圖，其他寬度會慢、甚至被擋。貼齊到不小於原本要求的那一級
 var WIDTHS = [330, 500, 960, 1280, 1920];
@@ -90,22 +96,30 @@ function viaProxy(proxy, url, opts) {
   });
 }
 
-function request(url, opts) {
+var sent = []; // 每次查詢的時間，用來守住一分鐘的額度
+
+async function request(url, opts) {
+  var first = sent[sent.length - PER_MINUTE], wait = first ? (first + 60000 - Date.now()) / 1000 : 0;
+  if (wait > 3) console.log('（Wikimedia 一分鐘只給查 ' + PER_MINUTE + ' 次，等 ' + Math.ceil(wait) + ' 秒）');
+  if (wait > 0) await module.exports.nap(wait);
+  sent.push(Date.now());
   var proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  opts = Object.assign({ signal: AbortSignal.timeout(15000) }, opts);
   return proxy ? viaProxy(proxy, url, opts) : fetch(url, opts);
 }
 
 function offline(why) {
-  return Object.assign(new Error((/429|503|busy|lag|limit/.test(why) ? 'Wikimedia 現在忙不過來（' : '連不到 Wikimedia（') + why + '）'), { offline: true });
+  var what = /429/.test(why) ? 'Wikimedia 暫時不給查，這個網路位址查太多次了（' : /503|busy|lag|limit/.test(why) ? 'Wikimedia 現在忙不過來（' : '連不到 Wikimedia（';
+  return Object.assign(new Error(what + why + '）'), { offline: true });
 }
 
-// 維基會請太頻繁的來源稍等（雲端環境共用網址，很常遇到）。至少等它說的秒數，而且每次加倍。
+// 雲端環境大家共用網路位址，自己守住額度還是可能被請去旁邊等。至少等它說的秒數，而且每次加倍。
 // 搜尋忙線時回的是 200 加一段 error，沒看就會誤以為這個地方沒有照片
 async function ask(url, fetcher) {
   for (var tries = 0; ; tries++) {
     var res, body, why;
     try {
-      res = await (fetcher || request)(url, { headers: { 'User-Agent': AGENT }, signal: AbortSignal.timeout(15000) });
+      res = await (fetcher || request)(url, { headers: { 'User-Agent': AGENT } });
       body = res.ok ? await res.json() : null;
     } catch (e) {
       throw offline(/Abort|Timeout/.test(e.name) ? '等了 15 秒沒回應' : (e.cause && (e.cause.code || e.cause.message)) || e.code || e.message);
@@ -194,11 +208,13 @@ function printHits(hits) {
 async function main(argv) {
   if (argv[0] === '--search' && argv[1]) { printHits(await search(argv[1])); return 0; }
   if (!argv[0] || argv[0][0] === '-') { console.error('用法：node photos.js <trip.json>　或　node photos.js --search "赤崁樓 台南"'); return 2; }
+  if (/\.html?$/i.test(argv[0])) { console.error('✗ 只能改 trip.json。先用 extract.js 從 HTML 取出來，照片填好再重組'); return 2; }
   var trip = require('./load.js').loadTrip(argv[0]);
   var done = await fill(trip), n = 0, none = 0;
-  if (done.changed) fs.writeFileSync(argv[0], JSON.stringify(trip, null, 2) + '\n');
-  if (done.changed) console.log('✓ ' + done.changed + ' 張照片補好網址與授權標示');
-  else if (done.total > done.missing.length) console.log('✓ 已經填的照片都沒問題');
+  if (done.changed) {
+    fs.writeFileSync(argv[0], JSON.stringify(trip, null, 2) + '\n');
+    console.log('✓ ' + done.changed + ' 張照片補好網址與授權標示');
+  } else if (done.total > done.missing.length) console.log('✓ 已經填的照片都沒問題');
   done.missing.forEach(function (m) { console.log('✗ Commons 沒有這個檔，拿掉或換一張：' + m); });
   try {
     await suggest(trip, function (at, hits) {

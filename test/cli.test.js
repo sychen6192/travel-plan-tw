@@ -122,6 +122,16 @@ test('extract：不蓋掉還沒重組的修改', function (t) {
   assert.strictEqual(s.run('extract.js', ['a.html', '--force']).code, 0);
 });
 
+test('photos：只改 trip.json，拿 HTML 來不會把整份網頁蓋掉', function (t) {
+  var s = sandbox(t);
+  s.write('trip.json', fullTrip());
+  s.run('build.js', ['trip.json', '-o', 'a.html']);
+  var before = s.read('a.html'), r = s.run('photos.js', ['a.html']);
+  assert.strictEqual(r.code, 2);
+  assert.match(r.out, /extract\.js/);
+  assert.strictEqual(s.read('a.html'), before);
+});
+
 test('extract：不是本 skill 產的 HTML 會講清楚', function (t) {
   var s = sandbox(t);
   s.write('x.html', '<!DOCTYPE html><p>別人的網頁</p>');
