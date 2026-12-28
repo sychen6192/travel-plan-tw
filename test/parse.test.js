@@ -1,0 +1,149 @@
+// 中文時間／公休／時長字串解析：台灣店家實際會寫的各種格式
+var test = require('node:test');
+var assert = require('node:assert');
+var p = require('../travel-plan-tw/assets/parse.js');
+
+test('isISODate：格式對但日期不存在也要擋（2/30、13 月）', function () {
+  assert.strictEqual(p.isISODate('2027-03-12'), true);
+  assert.strictEqual(p.isISODate('2028-02-29'), true, '閏年');
+  ['2027-02-29', '2027-02-30', '2027-13-01', '2027/03/12', '2027-3-12', '', null, undefined]
+    .forEach(function (s) { assert.strictEqual(p.isISODate(s), false, String(s)); });
+});
+
+test('addDays：跨月跨年', function () {
+  assert.strictEqual(p.addDays('2027-01-05', -10), '2026-12-26');
+  assert.strictEqual(p.addDays('2027-02-28', 1), '2027-03-01');
+});
+
+test('parseTimeRanges：連接號、全形、翌日、上午下午、幾點半都吃得下', function () {
+  var cases = {
+    '08:30–21:30': [[510, 1290]],
+    '05:00–12:30、17:00–22:30': [[300, 750], [1020, 1350]],
+    '22:00–02:00': [[1320, 1560]],
+    '09:00-17:00': [[540, 1020]],
+    '09:00—17:00': [[540, 1020]],
+    '09:00 ─ 17:00': [[540, 1020]],
+    '09:00～17:00': [[540, 1020]],
+    '09:00 至 17:00': [[540, 1020]],
+    '09：00－17：00': [[540, 1020]],
+    '０９：００－１７：００': [[540, 1020]],
+    '11:00–翌 02:00': [[660, 1560]],
+    '11:00–隔天 02:00': [[660, 1560]],
+    '17:00–24:00': [[1020, 1440]],
+    '11:00–26:00': [[660, 1560]],
+    '上午 9:00 – 下午 5:00': [[540, 1020]],
+    '早上 9 點到晚上 9 點半': [[540, 1290]],
+    '9:00 AM – 5:30 PM': [[540, 1050]],
+  };
+  Object.keys(cases).forEach(function (s) {
+    assert.deepStrictEqual(p.parseTimeRanges(s), cases[s], s);
+  });
+  ['全天開放', '24 小時', '', null, '25:99–30:00', '待確認'].forEach(function (s) {
+    assert.deepStrictEqual(p.parseTimeRanges(s), [], String(s));
+  });
+});
+
+test('parseRange：沒寫結束抓一小時；parseStart 抓得到第一個時間', function () {
+  assert.deepStrictEqual(p.parseRange('09:00–10:30'), [540, 630]);
+  assert.deepStrictEqual(p.parseRange('約 14:00 起'), [840, 900]);
+  assert.deepStrictEqual(p.parseRange('23:30–01:00'), [1410, 1500]);
+  assert.strictEqual(p.parseRange('上午時段'), null);
+  assert.strictEqual(p.parseStart('下午 2:30 集合'), 870);
+  assert.strictEqual(p.parseStart('看心情'), null);
+});
+
+test('parseWeekdaySpec：各種公休寫法', function () {
+  var cases = {
+    '週二休': { closed: [2] },
+    '每週二公休': { closed: [2] },
+    '週二店休': { closed: [2] },
+    '星期一休息': { closed: [1] },
+    '周一休館': { closed: [1] },
+    '禮拜三、四公休': { closed: [3, 4] },
+    '禮拜天公休': { closed: [0] },
+    '週一至週三公休': { closed: [1, 2, 3] },
+    '週六日休': { closed: [6, 0] },
+    '週末公休': { closed: [6, 0] },
+    '週一不營業': { closed: [1] },
+    '公休日：週二、週四': { closed: [2, 4] },
+    '定休日：週三': { closed: [3] },
+    '05:00–12:30，週二休': { closed: [2] },
+    '11:00–20:00 週二休': { closed: [2] },
+    '平日 10:00–18:00，週一休': { closed: [1] },
+    '週二休，週六日 10:00–20:00': { closed: [2] },
+    '週二休 週六日 10:00–20:00': { closed: [2] },
+    '週六、日僅提供外帶，週三休': { closed: [3] },
+    '週四公休、每月最後一個週三公休': { closed: [4] },
+  };
+  Object.keys(cases).forEach(function (s) {
+    assert.deepStrictEqual(p.parseWeekdaySpec(s), cases[s], s);
+  });
+});
+
+test('營業日與公休日寫在同一句時，只有「休」那段算公休（舊版會判成七天全休）', function () {
+  assert.deepStrictEqual(p.parseWeekdaySpec('週一至週五 09:00–17:00，週六日休'), { closed: [6, 0] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('週一至週五 11:00-14:00、週末公休'), { closed: [6, 0] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('週一至週五 09:00–17:00 週六日休'), { closed: [6, 0] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('營業：週一至週五，週六日休'), { closed: [6, 0] });
+});
+
+test('只開某幾天', function () {
+  assert.deepStrictEqual(p.parseWeekdaySpec('只開週四、六、日'), { open: [4, 6, 0] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('僅週末營業'), { open: [6, 0] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('只在週五、六、日營業'), { open: [5, 6, 0] });
+});
+
+test('只列出營業日、沒明說其他天休：回 listed，下游只給 WARNING', function () {
+  assert.deepStrictEqual(p.parseWeekdaySpec('週三至週日 11:00–20:00'), { listed: [3, 4, 5, 6, 0] });
+  assert.strictEqual(p.parseWeekdaySpec('週一至週五 11:00–18:00，週六日 10:00–20:00'), null, '七天都列了就沒有疑慮');
+});
+
+test('遇假日有例外的公休標記起來，不當成鐵律', function () {
+  assert.deepStrictEqual(p.parseWeekdaySpec('週一公休（國定假日除外）'), { closed: [1], holidayException: true });
+  assert.deepStrictEqual(p.parseWeekdaySpec('每週一休館（遇假日順延）'), { closed: [1], holidayException: true });
+  assert.deepStrictEqual(p.parseWeekdaySpec('週一休館，國定假日照常開放'), { closed: [1], holidayException: true });
+});
+
+test('看不懂或語意比「每週」窄的一律回 null，不誤殺', function () {
+  ['除夕休', '除夕至初二休', '全年無休', '年中無休', '', null, '週休二日', '不定休', '週二不定休',
+    '隔週二休', '每月第二個週二休', '每月最後一個週一休館', '12 月第一個週三、四休（請以官網為準）',
+    '週日至週四 11:00–21:00，週五六到 22:00，無公休', '每日 08:30–17:30', '7–8 月週一休',
+    '週三晚間休', '週一早上不營業', '無公休日，但春節休'].forEach(function (s) {
+    assert.strictEqual(p.parseWeekdaySpec(s), null, String(s));
+  });
+});
+
+test('hoursOn：平日假日營業時間不同時，用當天那一組', function () {
+  var s = '週一至週五 11:00–14:00，週六日 10:00–21:00';
+  assert.deepStrictEqual(p.hoursOn(s, 3), [[660, 840]]);
+  assert.deepStrictEqual(p.hoursOn(s, 6), [[600, 1260]]);
+  assert.deepStrictEqual(p.hoursOn('11:00–21:00，週六日 10:00–22:00', 0), [[600, 1320]], '有指定當天的優先');
+  assert.deepStrictEqual(p.hoursOn('11:00–21:00，週六日 10:00–22:00', 2), [[660, 1260]]);
+  assert.deepStrictEqual(p.hoursOn('11:00–14:00、17:00–21:00（14:00–17:00 休息）', 2),
+    [[660, 840], [1020, 1260]], '中場休息不是營業時間');
+  assert.deepStrictEqual(p.hoursOn('週三至週日 11:00–20:00', 1), [], '沒列到的那天不亂猜');
+});
+
+test('parseDurationMinutes：取下限，看不懂回 null', function () {
+  var cases = {
+    '約 10 分鐘': 10, '40–50 分鐘': 40, '約 90 分鐘': 90, '約 1 小時 20 分': 80,
+    '1.5 小時': 90, '半小時': 30, '1 個半小時': 90, '約 1–1.5 小時': 60, '': null, '很近': null,
+  };
+  Object.keys(cases).forEach(function (s) {
+    assert.strictEqual(p.parseDurationMinutes(s), cases[s], s);
+  });
+});
+
+test('parseDurationMinutes：要上限就給上限', function () {
+  assert.strictEqual(p.parseDurationMinutes('40–50 分鐘', true), 50);
+  assert.strictEqual(p.parseDurationMinutes('1–1.5 小時', true), 90);
+  assert.strictEqual(p.parseDurationMinutes('約 20 分鐘', true), 20);
+});
+
+test('mealWindow：餐別對應的時段，認不得回 null', function () {
+  assert.deepStrictEqual(p.mealWindow('早餐'), [300, 660]);
+  assert.deepStrictEqual(p.mealWindow('早午餐'), [540, 840]);
+  assert.deepStrictEqual(p.mealWindow('Day 1 晚餐（訂位）'), [1020, 1260]);
+  assert.strictEqual(p.mealWindow('補給'), null);
+  assert.strictEqual(p.mealWindow(undefined), null);
+});

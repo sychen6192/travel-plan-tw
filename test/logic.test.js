@@ -1,7 +1,8 @@
-// validate 2.0：行程邏輯檢核（公休撞期／時間軸順序／營業時間／步行距離）
+// 行程邏輯檢核：頁面自我矛盾是 ERROR，啟發式的提醒是 WARNING，看不懂就不判。
 var test = require('node:test');
 var assert = require('node:assert');
 var v = require('../travel-plan-tw/assets/validate.js');
+var p = require('../travel-plan-tw/assets/parse.js');
 
 function baseTrip(daysPatch) {
   return {
@@ -13,19 +14,19 @@ function baseTrip(daysPatch) {
 }
 
 test('parseWeekdaySpec：週X休、只開週X、範圍、解析不了回 null', function () {
-  assert.deepStrictEqual(v.parseWeekdaySpec('週二休'), { closed: [2] });
-  assert.deepStrictEqual(v.parseWeekdaySpec('05:00–12:30，週二休'), { closed: [2] });
-  assert.deepStrictEqual(v.parseWeekdaySpec('只開週四、六、日'), { open: [4, 6, 0] });
-  assert.deepStrictEqual(v.parseWeekdaySpec('週一至週三公休'), { closed: [1, 2, 3] });
-  assert.strictEqual(v.parseWeekdaySpec('除夕休'), null);
-  assert.strictEqual(v.parseWeekdaySpec('全年無休'), null);
-  assert.strictEqual(v.parseWeekdaySpec(''), null);
+  assert.deepStrictEqual(p.parseWeekdaySpec('週二休'), { closed: [2] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('05:00–12:30，週二休'), { closed: [2] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('只開週四、六、日'), { open: [4, 6, 0] });
+  assert.deepStrictEqual(p.parseWeekdaySpec('週一至週三公休'), { closed: [1, 2, 3] });
+  assert.strictEqual(p.parseWeekdaySpec('除夕休'), null);
+  assert.strictEqual(p.parseWeekdaySpec('全年無休'), null);
+  assert.strictEqual(p.parseWeekdaySpec(''), null);
 });
 
 test('帶限定詞的公休不機械展開（不誤殺）', function () {
-  assert.strictEqual(v.parseWeekdaySpec('12 月第一個週三、四休（請以官網為準）'), null);
-  assert.strictEqual(v.parseWeekdaySpec('隔週二休'), null);
-  assert.strictEqual(v.parseWeekdaySpec('不定休'), null);
+  assert.strictEqual(p.parseWeekdaySpec('12 月第一個週三、四休（請以官網為準）'), null);
+  assert.strictEqual(p.parseWeekdaySpec('隔週二休'), null);
+  assert.strictEqual(p.parseWeekdaySpec('不定休'), null);
   // 2026-12-16 是 12 月第三個週三：排美麗海不該報公休撞期
   var out = v.validateTrip({
     title: 'X', startDate: '2026-12-16',
@@ -45,10 +46,10 @@ test('weekdayConflict：撞到公休回訊息、沒撞回 null', function () {
 });
 
 test('parseTimeRanges：多時段與跨夜', function () {
-  assert.deepStrictEqual(v.parseTimeRanges('05:00–12:30、17:00–22:30'),
+  assert.deepStrictEqual(p.parseTimeRanges('05:00–12:30、17:00–22:30'),
     [[300, 750], [1020, 1350]]);
-  assert.deepStrictEqual(v.parseTimeRanges('22:00–02:00'), [[1320, 1560]]);
-  assert.deepStrictEqual(v.parseTimeRanges('全天開放'), []);
+  assert.deepStrictEqual(p.parseTimeRanges('22:00–02:00'), [[1320, 1560]]);
+  assert.deepStrictEqual(p.parseTimeRanges('全天開放'), []);
 });
 
 test('公休撞期是 ERROR：排週五去只開四六日的夜市', function () {
@@ -112,4 +113,87 @@ test('步行走不到是 WARNING：8 公里寫步行 10 分鐘', function () {
 test('haversineKm：台北到台南約 260–320 公里', function () {
   var km = v.haversineKm(25.033, 121.5654, 22.9975, 120.2025);
   assert.ok(km > 250 && km < 330, '實際算出 ' + km);
+});
+
+// —— 以下是一天的小工具：排幾個點，回傳檢核結果 ——
+
+// 2026-11-06 是週五
+function check(slots, more) {
+  return v.validateTrip(Object.assign(baseTrip([Object.assign({ date: '2026-11-06' }, { slots: slots.map(function (s, i) {
+    return Object.assign({ period: 'morning', name: '點' + i, lat: 23 + i / 100, lng: 120.2012 }, s);
+  }) }, more)])));
+}
+function has(list, re) { return list.some(function (x) { return re.test(x); }); }
+
+test('「週一至週五營業、週六日休」排在週五不誤殺（舊版會擋下）', function () {
+  var out = check([{ name: '市場', time: '10:00–11:00', openingHours: '週一至週五 09:00–17:00，週六日休' }]);
+  assert.deepStrictEqual(out.errors, []);
+});
+
+test('公休寫在 openingHours 裡也抓得到', function () {
+  var out = check([{ name: '小店', time: '10:00–11:00', openingHours: '09:00–17:00，週五公休' }]);
+  assert.ok(has(out.errors, /小店.*週五公休/));
+});
+
+test('有國定假日例外的公休降成警告', function () {
+  var out = check([{ name: '博物館', closedDays: '週五休館（遇國定假日照常開放）' }]);
+  assert.deepStrictEqual(out.errors, []);
+  assert.ok(has(out.warnings, /博物館.*週五公休/));
+});
+
+test('只列了營業日、沒說其他天休：給警告不擋', function () {
+  var out = check([{ name: '咖啡店', openingHours: '週六至週四 11:00–20:00' }]);
+  assert.deepStrictEqual(out.errors, []);
+  assert.ok(has(out.warnings, /咖啡店.*沒有列到週五/));
+});
+
+test('不同日子不同時段，只拿當天的比', function () {
+  var hours = '週一至週四 09:00–17:00，週五 13:00–21:00';
+  assert.ok(has(check([{ name: '館', time: '10:00–11:00', openingHours: hours }]).errors, /完全對不上/));
+  assert.deepStrictEqual(check([{ name: '館', time: '18:00–19:00', openingHours: hours }]).errors, []);
+});
+
+test('午休、跨夜營業、全形時間都不誤殺', function () {
+  assert.deepStrictEqual(check([{ time: '10:00–11:00', openingHours: '09:00–17:00（12:00–13:30 休息）' }]).errors, []);
+  assert.deepStrictEqual(check([{ time: '22:30–23:30', openingHours: '18:00–02:00' }]).errors, []);
+  assert.deepStrictEqual(check([{ time: '１０：００～１１：００', openingHours: '09：00－17：00' }]).errors, []);
+});
+
+test('待到打烊後、開門前太早到，都提醒', function () {
+  assert.ok(has(check([{ name: '樹屋', time: '16:30–18:30', openingHours: '08:30–17:30' }]).warnings, /樹屋.*17:30 就打烊/));
+  assert.ok(has(check([{ name: '樹屋', time: '07:30–09:30', openingHours: '08:30–17:30' }]).warnings, /樹屋.*08:30 才開/));
+  assert.ok(!has(check([{ name: '牛肉湯', time: '04:45–06:00', openingHours: '05:00–12:30' }]).warnings, /才開/), '早半小時內排隊不提醒');
+});
+
+test('兩站時間重疊、交通時間不夠，都提醒', function () {
+  assert.ok(has(check([{ time: '09:00–11:00' }, { name: '下一站', time: '10:30–12:00' }]).warnings, /下一站.*重疊 30 分鐘/));
+  var tight = check([{ time: '09:00–11:00' }, { name: '下一站', time: '11:20–12:00', transport: { mode: '公車', duration: '約 40–50 分鐘' } }]);
+  assert.ok(has(tight.warnings, /下一站.*要 40 分鐘.*只留了 20 分鐘/));
+  var ok = check([{ time: '09:00–11:00' }, { time: '11:40–12:00', transport: { mode: '公車', duration: '約 40–50 分鐘' } }]);
+  assert.ok(!has(ok.warnings, /只留了/), '區間取下限，剛好趕得上不囉唆');
+});
+
+test('上一站沒寫結束時間，就不判重疊與趕車', function () {
+  var out = check([{ time: '09:00' }, { time: '09:30–10:30', transport: { mode: '公車', duration: '40 分鐘' } }]);
+  assert.ok(!has(out.warnings, /重疊|只留了/));
+});
+
+test('period 跟時間對不起來', function () {
+  assert.ok(has(check([{ period: 'morning', name: '夜市', time: '18:00–20:00' }]).warnings, /夜市.*period/));
+  assert.ok(!has(check([{ period: 'noon', time: '11:30–13:00' }]).warnings, /period/));
+});
+
+test('餐廳寫了時間卻沒開是 ERROR；只寫餐別對不上是警告', function () {
+  var err = check([{}], { dining: [{ meal: '晚餐', place: '鹹粥', time: '18:30', hours: '05:00–12:30' }] });
+  assert.ok(has(err.errors, /鹹粥.*18:30.*05:00–12:30/));
+  var warn = check([{}], { dining: [{ meal: '晚餐', place: '鹹粥', hours: '05:00–12:30' }] });
+  assert.deepStrictEqual(warn.errors, []);
+  assert.ok(has(warn.warnings, /鹹粥.*晚餐/));
+  var ok = check([{}], { dining: [{ meal: '早餐', place: '鹹粥', hours: '05:00–12:30' }] });
+  assert.ok(!has(ok.warnings, /鹹粥/));
+});
+
+test('走路時間吃得下「1 小時 20 分」這種寫法', function () {
+  var out = check([{}, { lat: 23.045, transport: { mode: '步行', duration: '約 1 小時 20 分' } }]);
+  assert.ok(!has(out.warnings, /走不到/), '5 公里走 80 分鐘是合理的');
 });

@@ -30,3 +30,13 @@ test('空清單回空陣列', function () {
   assert.deepStrictEqual(computeReminders('2026-10-10', []), []);
   assert.deepStrictEqual(computeReminders('2026-10-10', null), []);
 });
+
+test('opens 帶得過去，沒寫就是 false', function () {
+  var out = computeReminders('2026-10-10', [{ item: '高鐵早鳥', leadDays: 28, opens: true }, { item: '訂房', leadDays: 14 }]);
+  assert.deepStrictEqual(out.map(function (r) { return r.opens; }), [true, false]);
+});
+
+test('出發日或天數壞掉就跳過那筆，不丟例外', function () {
+  assert.deepStrictEqual(computeReminders('2026/10/10', [{ item: '訂房', leadDays: 3 }]), []);
+  assert.deepStrictEqual(computeReminders('2026-10-10', [{ item: '訂房' }]), []);
+});

@@ -72,6 +72,129 @@ test('reminders 缺欄位是 ERROR', function () {
   assert.ok(out.errors.some(function (e) { return e.indexOf('reminders[0]') !== -1; }));
 });
 
+// —— 契約層級的檢核 ——
+
+function has(list, re) { return list.some(function (x) { return re.test(x); }); }
+function patched(fn, opts) { var t = goodTrip(); fn(t); return v.validateTrip(t, opts); }
+
+test('出發日跟第一天對不起來是 ERROR（提醒截止日會整批算錯）', function () {
+  assert.ok(has(patched(function (t) { t.startDate = '2026-10-09'; }).errors, /startDate.*2026-10-09.*2026-10-10/));
+});
+
+test('日期倒退或重複是 ERROR，中間跳過幾天是警告', function () {
+  assert.ok(has(patched(function (t) { t.days[1].date = '2026-10-10'; }).errors, /days\[1\]\.date/));
+  assert.ok(has(patched(function (t) { t.days[2].date = '2026-10-09'; }).errors, /days\[2\]\.date/));
+  var gap = patched(function (t) { t.days[2].date = '2026-10-14'; });
+  assert.deepStrictEqual(gap.errors, []);
+  assert.ok(has(gap.warnings, /days\[2\].*少了 2 天/));
+});
+
+test('不存在的日期是 ERROR', function () {
+  assert.ok(has(patched(function (t) { t.days[1].date = '2026-02-30'; }).errors, /days\[1\]\.date.*2026-02-30/));
+});
+
+test('period 亂寫是 ERROR', function () {
+  assert.ok(has(patched(function (t) { t.days[0].slots[0].period = '上午'; }).errors, /period.*morning/));
+});
+
+test('欄位打錯字會被點名並猜出正確寫法', function () {
+  assert.ok(has(patched(function (t) { t.days[0].slots[0].opening_hours = '9'; }).warnings, /openingHours/));
+});
+
+test('型別錯到一半也不當機，其他問題照樣報', function () {
+  var out = patched(function (t) { t.tips = '帶現金'; t.days[0].dining = '鹹粥'; t.days[1].slots = null; t.days[2] = 'x'; t.title = ''; });
+  assert.ok(has(out.errors, /tips 要是陣列/));
+  assert.ok(has(out.errors, /days\[0\]\.dining 要是陣列/));
+  assert.ok(has(out.errors, /days\[2\] 要是物件/));
+  assert.ok(has(out.errors, /缺 title/));
+  [null, undefined, 3, 'x', [], {}, { days: {} }, { days: [] }, { days: [null] }].forEach(function (bad) {
+    assert.ok(v.validateTrip(bad).errors.length > 0, JSON.stringify(bad));
+  });
+});
+
+test('時區寫錯是 ERROR；出國又推不出時區是警告', function () {
+  assert.ok(has(patched(function (t) { t.timezone = 'Tokyo'; }).errors, /timezone.*Tokyo.*Asia\/Tokyo/));
+  var paris = patched(function (t) { t.days.forEach(function (d) { d.slots[0].lat = 48.8584; d.slots[0].lng = 2.2945 + Math.random() / 50; }); });
+  assert.ok(has(paris.warnings, /timezone/));
+  assert.ok(has(paris.warnings, /preTrip\.entry/));
+  assert.ok(!has(patched(function () {}).warnings, /timezone|entry/), '國內行程不囉唆');
+});
+
+test('出發日與待辦截止日過了會提醒；沒給 today 就不判', function () {
+  assert.ok(has(patched(function () {}, { today: '2026-12-01' }).warnings, /出發日 2026-10-10 已經過了/));
+  var late = patched(function () {}, { today: '2026-10-01' });
+  assert.ok(has(late.warnings, /高鐵早鳥票.*2026-09-12.*已經過了/));
+  assert.ok(!has(patched(function () {}).warnings, /已經過了/));
+});
+
+test('leadDays 不能是負數或小數', function () {
+  assert.ok(has(patched(function (t) { t.reminders[0].leadDays = -3; }).errors, /reminders\[0\]\.leadDays/));
+});
+
+test('要預訂的點沒進待辦清單，使用者會漏掉', function () {
+  var miss = patched(function (t) { Object.assign(t.days[2].slots[0], { needsBooking: true, leadDays: 7 }); });
+  assert.ok(has(miss.warnings, /奇美博物館.*reminders/));
+  var ok = patched(function (t) {
+    Object.assign(t.days[2].slots[0], { needsBooking: true, leadDays: 7 });
+    t.reminders.push({ item: '預約奇美博物館場次', leadDays: 7 });
+  });
+  assert.ok(!has(ok.warnings, /奇美博物館.*reminders/));
+});
+
+test('評分不是五分制是 ERROR', function () {
+  assert.ok(has(patched(function (t) { t.days[0].slots[0].rating = 8.9; }).errors, /rating.*5/));
+});
+
+test('座標太粗、兩個不同的點座標一樣，都提醒', function () {
+  assert.ok(has(patched(function (t) { t.days[0].slots[0].lat = 23; t.days[0].slots[0].lng = 120.2; }).warnings, /赤崁樓.*太粗/));
+  assert.ok(has(patched(function (t) {
+    t.days[1].slots[0].lat = t.days[0].slots[0].lat; t.days[1].slots[0].lng = t.days[0].slots[0].lng;
+  }).warnings, /赤崁樓.*安平古堡.*座標一模一樣/));
+});
+
+test('環島、東京大阪這種本來就分散的行程不算離群', function () {
+  var out = patched(function (t) {
+    [[25.0338, 121.5646, '台北 101'], [23.9925, 121.6015, '花蓮市區'], [22.7554, 121.1503, '台東市區']].forEach(function (c, i) {
+      t.days[i].slots[0] = { period: 'morning', name: c[2], lat: c[0], lng: c[1] };
+    });
+  });
+  assert.ok(!has(out.warnings, /離群/));
+});
+
+test('標題寫的天數跟實際天數不同', function () {
+  assert.ok(has(patched(function (t) { t.title = '台南五天四夜'; }).warnings, /標題寫 5 天.*3 天/));
+  assert.ok(!has(patched(function (t) { t.title = '10 月 5 日出發的台南行'; }).warnings, /標題寫/));
+  assert.ok(!has(patched(function (t) { t.title = '台南三天兩夜'; }).warnings, /標題寫/));
+});
+
+test('一日遊不催住宿；每晚都寫了住哪也不催', function () {
+  var day = patched(function (t) { t.title = '台南一日遊'; t.days = [t.days[0]]; delete t.hotelAreas; });
+  assert.ok(!has(day.warnings, /hotelAreas/));
+  var booked = patched(function (t) { delete t.hotelAreas; t.days[0].stay = { name: 'A' }; t.days[1].stay = { name: 'A' }; });
+  assert.ok(!has(booked.warnings, /hotelAreas/));
+  assert.ok(has(patched(function (t) { delete t.hotelAreas; }).warnings, /hotelAreas/));
+});
+
+test('已訂的票沒寫日期、或日期不在行程期間', function () {
+  function ticket(date) { return patched(function (t) { t.transport.booked = [{ label: '去程', time: '09:00', date: date }]; }).warnings; }
+  assert.ok(has(ticket(undefined), /去程.*沒寫 date/));
+  assert.ok(has(ticket('2026-11-10'), /去程.*不在行程期間/));
+  assert.ok(!has(ticket('2026-10-09'), /不在行程期間/), '前一晚出發很常見');
+});
+
+test('用語與簡體字會被點名', function () {
+  assert.ok(has(patched(function (t) { t.tips = ['打車比較快']; }).warnings, /打車.*叫車/));
+});
+
+test('Commons 照片沒標作者、非 Commons 的照片，都提醒授權', function () {
+  var out = patched(function (t) {
+    t.days[0].slots[0].photo = 'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=960';
+    t.days[1].slots[0].photo = 'https://example.com/b.jpg';
+  });
+  assert.ok(has(out.warnings, /photoCredit.*赤崁樓/));
+  assert.ok(has(out.warnings, /安平古堡.*授權/));
+});
+
 test('build 出來的成品 HTML 全檢核通過', function () {
   var html = b.buildHTML(template, goodTrip(), mapJs, 'ocean');
   var out = v.validateAll(html);

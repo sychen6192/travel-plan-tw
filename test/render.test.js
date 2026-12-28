@@ -1,220 +1,267 @@
 var test = require('node:test');
 var assert = require('node:assert');
 var r = require('../travel-plan-tw/assets/render.js');
+var fullTrip = require('./fixtures/trip.js');
 
-function goodTrip() {
-  return {
-    title: '台南 3 天 2 夜',
-    startDate: '2026-10-10',
-    disclaimer: '本頁全部資訊為 AI 整理的參考，可能不準確或過時，請以官方公告為準。',
-    preTrip: {
-      weather: { summary: '10 月台南約 24–30°C', alerts: '秋季仍可能有颱風，出發前三天留意中央氣象署警特報' },
-      packing: '短袖加薄外套',
-      entry: '國內旅遊免證件，記得帶健保卡',
-      payment: '夜市多數只收現金',
-      apps: ['Google 地圖', '台灣高鐵 T Express'],
-      ticketTip: '高鐵早鳥 28 天前開賣',
-    },
-    transport: {
-      booked: [{ kind: 'hsr', label: '台北 → 台南', code: '0837 班次', time: '08:31–10:15' }],
-      candidates: [{ kind: 'hsr', label: '回程台南 → 台北', code: '0848 班次', time: '18:40–20:25', note: '早鳥 65 折' }],
-    },
-    hotelAreas: [{
-      area: '中西區',
-      reason: '景點步行可達',
-      options: [{ tier: '平價', name: '某某旅店', priceRange: '約 NT$1,600/晚', note: '近赤崁樓' }],
-    }],
-    tips: ['牛肉湯熱門店早上六點就開始排'],
-    reminders: [
-      { item: '高鐵早鳥票', leadDays: 28 },
-      { item: '訂民宿', leadDays: 14 },
-    ],
-    dataSources: [{ name: '某地圖 skill', scope: '路線規劃' }],
-    days: [{
-      date: '2026-10-10',
-      theme: '古蹟與小吃',
-      tips: ['下午最熱，室內行程排中段'],
-      alternatives: [
-        { label: '方案 A 奇美博物館', summary: '需預約' },
-        { label: '方案 B 安平老街', summary: '免門票' },
-      ],
-      slots: [{
-        period: 'morning',
-        name: '赤崁樓',
-        time: '09:00–10:30',
-        lat: 22.9975, lng: 120.2025,
-        photo: 'https://example.com/chihkan.jpg',
-        rating: 4.4,
-        review: '台南地標，清晨人少好拍',
-        openingHours: '08:30–21:30',
-        closedDays: '除夕休',
-        ticketPrice: '全票 NT$70',
-        transport: { mode: '步行', duration: '約 10 分鐘' },
-        seasonal: '10 月有夜間點燈',
-        needsBooking: true,
-        leadDays: 7,
-      }],
-      dining: [{
-        meal: '午餐',
-        place: '阿堂鹹粥',
-        hours: '05:00–12:30，週二休',
-        dishes: [{ name: '綜合鹹粥', price: 'NT$150' }],
-      }],
-    }],
-  };
+function count(html, piece) { return html.split(piece).length - 1; }
+function inOrder(html, pieces) {
+  pieces.reduce(function (from, p) {
+    var at = html.indexOf(p, from);
+    assert.ok(at !== -1, '「' + p + '」沒出現，或順序不對');
+    return at;
+  }, 0);
 }
 
-test('weekdayOf／shortDate', function () {
+test('日期：星期用算的，跨年才重複寫年份', function () {
   assert.strictEqual(r.weekdayOf('2026-10-10'), '週六');
+  assert.strictEqual(r.weekdayOf('2026-02-30'), '', '不存在的日期不硬算');
   assert.strictEqual(r.shortDate('2026-10-05'), '10/5');
+  assert.strictEqual(r.dateLabel('2026-10-10'), '10/10（六）');
+  assert.strictEqual(r.dateRange({ startDate: '2026-10-10', days: [{ date: '2026-10-10' }] }), '2026/10/10（六）');
+  assert.strictEqual(r.dateRange({ startDate: '2026-12-31', days: [{ date: '2026-12-31' }, { date: '2027-01-01' }] }), '2026/12/31（四）－2027/1/1（五）');
 });
 
-test('renderHeader：標題、日期範圍、行程點數', function () {
-  var html = r.renderHeader(goodTrip());
-  assert.match(html, /台南 3 天 2 夜/);
-  assert.match(html, /10\/10/);
-  assert.match(html, /1 個行程點/);
+test('describe：聊天軟體預覽看得到日期和前幾站', function () {
+  assert.strictEqual(r.describe(fullTrip()), '2026/10/10（六）｜赤崁樓、林百貨、花園夜市');
+  var t = fullTrip();
+  t.days[0].slots = t.days[0].slots.concat(t.days[0].slots);
+  assert.match(r.describe(t), /等 6 站$/);
 });
 
-test('renderChecklist：依截止日排序、可勾選', function () {
-  var html = r.renderChecklist(goodTrip());
-  assert.ok(html.indexOf('高鐵早鳥票') < html.indexOf('訂民宿'), '早的截止日要排前面');
-  assert.match(html, /9\/12（六）前/);
-  assert.match(html, /type="checkbox"/);
+test('頁首：標題已經寫了天數就不重複，沒寫才補', function () {
+  var t = fullTrip();
+  assert.match(r.renderHeader(t), /3 個行程點/);
+  assert.doesNotMatch(r.renderHeader(t), /1 天/);
+  t.title = '府城散步';
+  t.days.push({ date: '2026-10-11', slots: [] });
+  assert.match(r.renderHeader(t), /2 天 1 夜/);
 });
 
-test('renderPreTrip：六張卡都在，缺欄位就整卡不出現', function () {
-  var html = r.renderPreTrip(goodTrip());
-  ['天氣', '穿搭與打包', '入境與證件', '支付與換匯', '必備 App', '購票時機'].forEach(function (t) {
-    assert.match(html, new RegExp(t));
+test('頁首：地名已經在標題裡就不再寫一次', function () {
+  var t = fullTrip();
+  assert.doesNotMatch(r.renderHeader(t), /hero__kicker/);
+  t.title = '府城散步';
+  assert.match(r.renderHeader(t), /hero__kicker">台南</);
+});
+
+test('加入行事曆是 data URI，沒有帶時間的項目就不出現', function () {
+  assert.match(r.renderHeader(fullTrip()), /download="台南 3 天 2 夜\.ics" href="data:text\/calendar/);
+  assert.doesNotMatch(r.renderHeader({ title: 'X', days: [] }), /加入行事曆/);
+});
+
+test('總覽：每天一行，編號跟時間軸、地圖一致，連到當天', function () {
+  var t = fullTrip();
+  t.days.push({ date: '2026-10-11', theme: '安平', slots: [{ period: 'morning', name: '安平古堡', lat: 23.0016, lng: 120.1606 }] });
+  var html = r.renderOverview(t);
+  inOrder(html, ['#day-1', '<b class="no">1</b>赤崁樓', '#day-2', '<b class="no">4</b>安平古堡']);
+  assert.match(r.renderDay(t, 1), /id="s2-1"[^>]*><b class="stop__no">4<\/b>/);
+  assert.match(r.renderMapSection(t), /href="#s2-1" aria-label="4 安平古堡"/);
+});
+
+test('待辦：照截止日排，開放訂票寫「開放」、最後期限寫「前」', function () {
+  var html = r.renderChecklist(fullTrip());
+  inOrder(html, ['9/12（六）開放', '高鐵早鳥票', '10/3（六）前', '預約赤崁樓夜間導覽']);
+  assert.match(html, /type="checkbox"[^>]*value="高鐵早鳥票"/, '勾選記憶用內容當鍵，不用順序');
+  assert.match(html, /<label for="todo-0">/);
+});
+
+test('時間軸：餐飲插在對的時間，當晚住宿排最後', function () {
+  var html = r.renderDay(fullTrip(), 0);
+  inOrder(html, ['赤崁樓', '阿堂鹹粥', '林百貨', '花園夜市', '阿川鹹酥雞', '今晚住', '友愛旅館']);
+  assert.match(html, /宵夜 21:30/);
+});
+
+test('mergeMeals：沒寫時間照餐別，早餐不會跑到夜市後面', function () {
+  var names = r.mergeMeals(
+    [{ name: 'A', time: '10:00–11:00' }, { name: 'B', time: '14:00–15:00' }, { name: 'C', time: '19:00–20:00' }],
+    [{ meal: '晚餐' }, { meal: '早餐' }, { meal: '午餐' }, { meal: '不明餐別' }]
+  ).map(function (x) { return x.meal ? x.meal.meal : x.slot.name; });
+  assert.deepStrictEqual(names, ['早餐', 'A', '午餐', 'B', '晚餐', 'C', '不明餐別']);
+});
+
+test('mergeMeals：行程點沒寫時間也不會被排到前一站前面', function () {
+  var names = r.mergeMeals([{ name: 'A', time: '15:00' }, { name: 'B', period: 'noon' }], [{ meal: '午餐' }])
+    .map(function (x) { return x.meal ? x.meal.meal : x.slot.name; });
+  assert.deepStrictEqual(names, ['午餐', 'A', 'B']);
+});
+
+test('行程點：契約裡的欄位都看得到', function () {
+  var html = r.renderDay(fullTrip(), 0);
+  ['Day 1', '10/10（六）', '古蹟與小吃', '下午最熱', '當日二選一', '方案 A 奇美博物館', '09:00', '–10:30', '4.4', '清晨人少好拍',
+    '08:30–21:30', '除夕休', '全票 NT$70', '夜間點燈', '要提前 7 天預訂', '步行・約 10 分鐘・免費', '散步地圖', '官網', '賣完就收', '15:00 後入住']
+    .forEach(function (s) { assert.ok(html.indexOf(s) !== -1, '少了「' + s + '」'); });
+});
+
+test('沒寫時間才顯示上午／下午／晚上', function () {
+  var t = fullTrip();
+  assert.doesNotMatch(r.renderDay(t, 0), /上午/);
+  delete t.days[0].slots[0].time;
+  assert.match(r.renderDay(t, 0), /<b>上午<\/b>/);
+});
+
+test('站間路線：第一站沒有「看路線」，後面的站照交通方式帶 travelmode', function () {
+  var html = r.renderDay(fullTrip(), 0);
+  assert.strictEqual(count(html, '看路線'), 2);
+  assert.ok(html.indexOf('看路線') > html.indexOf('id="s1-1"'));
+  assert.match(html, /origin=22\.9975,120\.2025&amp;destination=22\.992,120\.1993&amp;travelmode=transit/);
+  assert.match(html, /travelmode=driving/);
+  assert.match(html, /leg leg--walk/, '走路那段畫成點線');
+  assert.match(html, /整天路線/);
+});
+
+test('有 destination 時地圖連結用名稱搜尋，開得到店家頁', function () {
+  assert.match(r.renderDay(fullTrip(), 0), new RegExp('query=' + encodeURIComponent('台南 赤崁樓')));
+});
+
+test('旅途中模式用的資料屬性', function () {
+  var html = r.renderDay(fullTrip(), 0);
+  assert.match(html, /id="day-1" data-date="2026-10-10"/);
+  assert.match(html, /id="s1-1" data-start="540" data-end="630"/);
+  assert.match(html, /class="done-btn js-only" type="button" value="赤崁樓" aria-pressed="false" aria-label="打卡：赤崁樓"/);
+});
+
+test('同一個地點去兩次，打卡記憶分得開', function () {
+  var t = fullTrip();
+  t.days.push({ date: '2026-10-11', slots: [{ period: 'morning', name: '赤崁樓', lat: 22.9975, lng: 120.2025 }] });
+  assert.match(r.renderDay(t, 0), /value="赤崁樓"/);
+  assert.match(r.renderDay(t, 1), /value="赤崁樓#2"/);
+});
+
+test('沒座標的點照樣排進時間軸，但不編號、不給導航', function () {
+  var t = fullTrip();
+  t.days[0].slots = [{ period: 'morning', name: '自由活動' }];
+  var html = r.renderDay(t, 0);
+  assert.match(html, /自由活動/);
+  assert.match(html, /<b class="stop__no"><\/b>/);
+  assert.doesNotMatch(html, /導航/);
+  assert.strictEqual(r.renderMapSection(t), '', '整趟沒座標就沒有地圖區');
+});
+
+test('photoOf：維基照片貼齊標準寬度、連回授權頁；其他來源原樣', function () {
+  assert.deepStrictEqual(r.photoOf({ photo: 'https://commons.wikimedia.org/wiki/Special:FilePath/A_b.jpg?width=640' }), {
+    src: 'https://commons.wikimedia.org/wiki/Special:FilePath/A_b.jpg?width=960', page: 'https://commons.wikimedia.org/wiki/File:A_b.jpg', credit: 'Wikimedia Commons',
   });
-  var minimal = r.renderPreTrip({ preTrip: { packing: '帶傘' } });
-  assert.doesNotMatch(minimal, /天氣/);
-  assert.strictEqual(r.renderPreTrip({}), '');
+  assert.match(r.photoOf({ photo: 'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg' }).src, /width=960$/, '沒寫寬度會抓原圖，補上');
+  assert.match(r.photoOf({ photo: 'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=9999' }).src, /width=1920$/);
+  assert.strictEqual(r.photoOf({ photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg' }).page, 'https://commons.wikimedia.org/wiki/File:X.jpg');
+  assert.deepStrictEqual(r.photoOf({ photo: 'https://example.com/a.jpg', photoCredit: '自己拍' }), { src: 'https://example.com/a.jpg', page: '', credit: '自己拍' });
+  assert.strictEqual(r.photoOf({}), null);
+  assert.strictEqual(r.photoOf({ photo: 'data:image/png;base64,xx' }), null);
 });
 
-test('renderTransport：已預訂與待選徽章、高鐵標籤', function () {
-  var html = r.renderTransport(goodTrip());
-  assert.match(html, /已預訂/);
-  assert.match(html, /待選・請自行確認/);
-  assert.match(html, /高鐵/);
+test('照片：標出作者授權，載不到就整塊收掉；沒照片不留空框', function () {
+  var html = r.renderDay(fullTrip(), 0);
+  assert.strictEqual(count(html, '<figure'), 1);
+  assert.match(html, /<a href="https:\/\/commons\.wikimedia\.org\/wiki\/File:Chihkan_Tower\.jpg"[^>]*>照片：王小明／CC BY-SA 4\.0<\/a>/);
+  assert.match(html, /onerror="this\.parentNode\.hidden=true"/);
+});
+
+test('示意圖：點都在畫布內、重疊的圖釘會推開、有比例尺', function () {
+  var here = [];
+  for (var i = 0; i < 6; i++) here.push({ lat: 22.99, lng: 120.2, name: '同一個點', day: 1, slot: i, n: i + 1 });
+  here.push({ lat: 23.05, lng: 120.3, name: '遠的點', day: 2, slot: 0, n: 7 });
+  var svg = r.renderRouteSvg(here), pins = [];
+  svg.replace(/<circle cx="([\d.-]+)" cy="([\d.-]+)" r="13"/g, function (_, x, y) { pins.push([+x, +y]); return ''; });
+  assert.strictEqual(pins.length, 7);
+  pins.forEach(function (p, a) {
+    assert.ok(p[0] >= 13 && p[0] <= 387 && p[1] >= 13 && p[1] <= 307, '圖釘跑出畫布：' + p);
+    pins.slice(a + 1).forEach(function (q) { assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) >= 25, '圖釘還疊在一起'); });
+  });
+  assert.strictEqual(count(svg, 'class="map-line d1"'), 5);
+  assert.strictEqual(count(svg, 'class="map-line d2"'), 0, '不同天之間不連線');
+  assert.match(svg, /公里/);
+  assert.match(r.renderRouteSvg([{ lat: 25, lng: 121.5, name: '單點', day: 1, slot: 0, n: 1 }]), /<circle/);
+  assert.strictEqual(r.renderRouteSvg([]), '');
+});
+
+test('地圖區：示意圖預設就看得到，多天才有篩選按鈕', function () {
+  var t = fullTrip(), html = r.renderMapSection(t);
+  assert.match(html, /<svg class="map-sketch"/);
+  assert.doesNotMatch(html, /<svg[^>]*hidden/);
+  assert.doesNotMatch(html, /map-days/);
+  t.days.push({ date: '2026-10-11', slots: [{ period: 'morning', name: '安平古堡', lat: 23.0016, lng: 120.1606 }] });
+  assert.match(r.renderMapSection(t), /data-day="2" aria-pressed="false">Day 2/);
+});
+
+test('交通票券：已訂在前、待選標清楚，日期票種都在', function () {
+  var html = r.renderTransport(fullTrip());
+  inOrder(html, ['已預訂', '台北 → 台南', '08:31', '10/10（六）', '0837 班次', '第 5 車', '高鐵官網', '台鐵', '待選・請自行確認', '台鐵官網']);
   assert.strictEqual(r.renderTransport({}), '');
 });
 
-test('renderHotels：片區、價位、理由', function () {
-  var html = r.renderHotels(goodTrip());
-  assert.match(html, /中西區/);
-  assert.match(html, /平價/);
-  assert.match(html, /NT\$1,600/);
+test('住宿：訂好的排最前面', function () {
+  var html = r.renderHotels(fullTrip());
+  inOrder(html, ['中西區', '景點步行可達', '中價位', '已預訂', '友愛旅館', '平價', '巷口旅店', '訂房']);
+  assert.strictEqual(r.renderHotels({}), '');
 });
 
-test('renderDay：主題、時段、徽章、公休、餐飲', function () {
-  var html = r.renderDay(goodTrip().days[0], 0);
-  assert.match(html, /Day 1/);
-  assert.match(html, /古蹟與小吃/);
-  assert.match(html, /上午/);
-  assert.match(html, /建議提前 7 天預訂/);
-  assert.match(html, /除夕休/);
-  assert.match(html, /阿堂鹹粥/);
-  assert.match(html, /綜合鹹粥/);
-  assert.match(html, /當日二選一/);
+test('預算：項目、總計、註記；沒資料整段不出現', function () {
+  var html = r.renderBudget(fullTrip());
+  inOrder(html, ['高鐵來回', '早鳥 8 折', '約 NT$2,700', '總計', 'NT$11,000／人', '不含購物']);
+  assert.strictEqual(r.renderBudget({}), '');
+  assert.strictEqual(r.renderBudget({ budget: { items: [], total: '100' } }), '');
 });
 
-test('XSS：資料裡塞 script 不會逃出', function () {
-  var trip = goodTrip();
-  trip.days[0].slots[0].name = '<script>alert(1)</script>';
-  trip.days[0].slots[0].photo = 'javascript:alert(1)';
-  var html = r.renderDay(trip.days[0], 0);
-  assert.strictEqual(html.indexOf('<script>alert'), -1);
-  assert.strictEqual(html.indexOf('javascript:alert'), -1, 'javascript: 連結要被丟棄');
+test('行前須知：有寫的卡才出現', function () {
+  var html = r.renderPreTrip(fullTrip());
+  ['天氣', '穿搭與打包', '入境與證件', '支付與換匯', '必備 App', '購票時機', '交通票券與周遊券', '緊急聯絡'].forEach(function (t) {
+    assert.ok(html.indexOf(t) !== -1, '少了「' + t + '」卡');
+  });
+  assert.match(html, /href="tel:0800011765"/, '電話點了就能撥');
+  assert.match(html, /data-check="pack" value="薄外套"/, '打包清單可以勾');
+  var one = r.renderPreTrip({ preTrip: { packing: '帶傘' } });
+  assert.match(one, /帶傘/);
+  assert.doesNotMatch(one, /天氣|checkbox/);
+  assert.strictEqual(r.renderPreTrip({}), '');
+});
+
+test('免責聲明帶資料整理日期', function () {
+  assert.match(r.renderDisclaimer(fullTrip()), /資料整理於 2026\/9\/1（二）。本頁全部資訊/);
+});
+
+test('導覽列只列頁面上真的有的區塊，每個連結都有目標', function () {
+  [fullTrip(), { title: 'X', startDate: '2026-01-01', days: [{ date: '2026-01-01', slots: [] }] }].forEach(function (t) {
+    var html = r.renderBody(t);
+    html.replace(/href="#([^"]+)"/g, function (_, id) {
+      assert.ok(/^i-/.test(id) || html.indexOf('id="' + id + '"') !== -1, '#' + id + ' 沒有對應的區塊');
+      return '';
+    });
+  });
+});
+
+test('整頁的 id 不重複', function () {
+  var seen = {}, t = fullTrip();
+  t.days.push(JSON.parse(JSON.stringify(t.days[0])));
+  t.days[1].date = '2026-10-11';
+  r.renderBody(t).replace(/\sid="([^"]+)"/g, function (_, id) { assert.ok(!seen[id], 'id 重複：' + id); seen[id] = 1; return ''; });
+});
+
+test('可選區塊缺席就整段不出現，不留空殼', function () {
+  var html = r.renderBody({
+    title: 'X', startDate: '2026-01-01', disclaimer: '一二三四五六七八九十一二三四五六七八九十多字免責聲明',
+    days: [{ date: '2026-01-01', slots: [] }],
+  });
+  ['行前須知', '交通票券', '住宿建議', '預算試算', '出發前待辦', '實用提醒', 'id="map"', 'undefined', 'null', 'NaN'].forEach(function (s) {
+    assert.strictEqual(html.indexOf(s), -1, '不該出現「' + s + '」');
+  });
+});
+
+test('XSS：每一個字串欄位塞 HTML 都會被跳脫', function () {
+  var evil = '"><img src=x onerror=alert(1)><script>alert(2)</script>';
+  function poison(v) {
+    if (typeof v === 'string') return evil;
+    if (Array.isArray(v)) return v.map(poison);
+    if (v && typeof v === 'object') return Object.keys(v).reduce(function (o, k) { o[k] = poison(v[k]); return o; }, {});
+    return v;
+  }
+  var html = r.renderBody(poison(fullTrip()));
+  assert.strictEqual(html.indexOf('<img src=x'), -1);
+  assert.strictEqual(html.indexOf('<script'), -1);
 });
 
 test('safeUrl 只放行 http(s)', function () {
   assert.strictEqual(r.safeUrl('https://ok.tw/a'), 'https://ok.tw/a');
-  assert.strictEqual(r.safeUrl('javascript:alert(1)'), '');
-  assert.strictEqual(r.safeUrl('data:text/html,x'), '');
-});
-
-test('renderRouteSvg：編號點落在 viewBox 內、有依序虛線', function () {
-  var svg = r.renderRouteSvg([
-    { lat: 22.9975, lng: 120.2025, name: '赤崁樓' },
-    { lat: 23.0016, lng: 120.1606, name: '安平古堡' },
-  ]);
-  assert.strictEqual((svg.match(/<circle/g) || []).length, 2);
-  assert.match(svg, /<polyline/);
-  assert.match(svg, /viewBox="0 0 600 380"/);
-  var coords = [];
-  svg.replace(/cx="([\d.]+)" cy="([\d.]+)"/g, function (_, x, y) { coords.push([+x, +y]); return ''; });
-  coords.forEach(function (c) {
-    assert.ok(c[0] >= 0 && c[0] <= 600 && c[1] >= 0 && c[1] <= 380, '點超出 viewBox：' + c);
+  ['javascript:alert(1)', 'data:text/html,x', ' javascript:alert(1)', '//evil.com', undefined].forEach(function (u) {
+    assert.strictEqual(r.safeUrl(u), '');
   });
-  assert.match(r.renderRouteSvg([{ lat: 25, lng: 121.5, name: '單點' }]), /<circle/);
-});
-
-test('renderMapSection：含隱藏的 SVG 離線備援', function () {
-  var html = r.renderMapSection(goodTrip());
-  assert.match(html, /map-fallback" hidden/);
-  assert.match(html, /<svg/);
-});
-
-test('renderBudget：項目、總計、註記；沒資料整段不出現', function () {
-  var html = r.renderBudget({ budget: {
-    items: [{ label: '高鐵來回', amount: '約 NT$2,700', note: '早鳥 8 折' }],
-    total: '約 NT$11,000／人', note: '兩人同行、不含購物',
-  } });
-  assert.match(html, /預算試算/);
-  assert.match(html, /高鐵來回/);
-  assert.match(html, /NT\$11,000／人/);
-  assert.strictEqual(r.renderBudget({}), '');
-});
-
-test('preTrip.passes：周遊券卡片', function () {
-  var html = r.renderPreTrip({ preTrip: { passes: [
-    { name: 'Yui-Rail 一日券', price: '¥800（約 NT$170）', note: '單軌電車坐到飽' },
-  ] } });
-  assert.match(html, /交通票券與周遊券/);
-  assert.match(html, /Yui-Rail/);
-});
-
-test('頁首有「加入行事曆」按鈕（data URI 的 .ics）', function () {
-  var html = r.renderHeader(goodTrip());
-  assert.match(html, /加入行事曆/);
-  assert.match(html, /data:text\/calendar/);
-});
-
-test('旅途中模式的資料屬性與打卡按鈕', function () {
-  var html = r.renderDay(goodTrip().days[0], 0);
-  assert.match(html, /data-date="2026-10-10"/);
-  assert.match(html, /data-slot="0-0"/);
-  assert.match(html, /data-start="540" data-end="630"/);
-  assert.match(html, /done-btn/);
-});
-
-test('第二個點有「上一站到這裡的路線」連結、第一個點沒有', function () {
-  var day = goodTrip().days[0];
-  day.slots.push({ period: 'noon', name: '林百貨', time: '14:00–15:30', lat: 22.992, lng: 120.1993 });
-  var html = r.renderDay(day, 0);
-  var first = html.indexOf('上一站到這裡的路線');
-  assert.ok(first !== -1, '第二個點要有路線連結');
-  assert.ok(html.indexOf('maps/dir/?api=1') !== -1);
-  assert.ok(first > html.indexOf('data-slot="0-1"'), '路線連結只該出現在第二個點');
-});
-
-test('renderBody：組得出完整頁，含免責聲明與地圖區', function () {
-  var html = r.renderBody(goodTrip());
-  assert.match(html, /disclaimer/);
-  assert.match(html, /id="map"/);
-  assert.match(html, /travel-plan-tw 產生/);
-});
-
-test('可選區塊缺席就整段不出現，不留空殼', function () {
-  var bare = {
-    title: 'X', startDate: '2026-01-01',
-    disclaimer: '一二三四五六七八九十一二三四五六七八九十多字免責聲明',
-    days: [{ date: '2026-01-01', slots: [] }],
-  };
-  var html = r.renderBody(bare);
-  assert.strictEqual(html.indexOf('行前須知'), -1);
-  assert.strictEqual(html.indexOf('交通票券'), -1);
-  assert.strictEqual(html.indexOf('id="map"'), -1, '沒有座標就不放地圖區');
 });

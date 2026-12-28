@@ -1,21 +1,19 @@
-// 出發前提醒：截止日計算。跑在 Node（build 時）與瀏覽器皆可。
-// 渲染歸 render.js，這裡只算日期。
+// 出發前待辦的日期計算。只跑在 Node（build 時）；渲染歸 render.js。
 
-// startDateISO: 'YYYY-MM-DD'；items: [{item, leadDays}]
-// 回傳依 deadline 升冪的 [{item, leadDays, deadline}]，deadline 為 'YYYY-MM-DD'。
-// 用 UTC 做日期運算，避免本地時區造成前後偏一天。
+var addDays = require('./parse.js').addDays;
+
+// startDateISO: 'YYYY-MM-DD'；items: [{item, leadDays, opens}]
+// 回傳依 deadline 升冪的 [{item, leadDays, opens, deadline}]。
+// opens 是「這天才開放」（高鐵早鳥開賣），沒寫就是「這天以前要辦完」——兩者講反了會害人撲空。
 function computeReminders(startDateISO, items) {
   return (items || [])
     .map(function (it) {
-      var d = new Date(startDateISO + 'T00:00:00Z');
-      d.setUTCDate(d.getUTCDate() - it.leadDays);
-      return { item: it.item, leadDays: it.leadDays, deadline: d.toISOString().slice(0, 10) };
+      return { item: it.item, leadDays: it.leadDays, opens: !!it.opens, deadline: addDays(startDateISO, -it.leadDays) };
     })
+    .filter(function (r) { return r.deadline; })
     .sort(function (a, b) {
       return a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : 0;
     });
 }
 
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { computeReminders: computeReminders };
-}
+module.exports = { computeReminders: computeReminders };
