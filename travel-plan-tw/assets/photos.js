@@ -3,6 +3,8 @@
 //       node photos.js --search "赤崁樓 台南"  單獨找一個地點
 
 var fs = require('fs');
+var http = require('http');
+var https = require('https');
 
 var API = 'https://commons.wikimedia.org/w/api.php';
 var AGENT = 'itinerary-photo-check/1.0 (Node.js)'; // 維基要求程式報上名字；用通用名稱，不帶使用者的資料
@@ -45,8 +47,10 @@ function plain(html) {
   return String(html || '').replace(/<[^>]*>/g, ' ')
     .replace(/&#(\d+);/g, function (_, n) { return n <= 0x10FFFF ? String.fromCodePoint(n) : ''; })
     .replace(/&(nbsp|lt|gt|quot|amp);/g, function (_, n) { return { nbsp: ' ', lt: '<', gt: '>', quot: '"', amp: '&' }[n]; })
-    .replace(/\s+/g, ' ').trim();
+    .replace(/[\u200b-\u200f\u2060\ufeff]/g, '').replace(/\s+/g, ' ').trim();
 }
+
+function shorten(s, n) { return s.length > n ? s.slice(0, n - 1) + '…' : s; }
 
 function describe(page) {
   var info = (page.imageinfo || [])[0], meta = (info && info.extmetadata) || {};
@@ -55,9 +59,62 @@ function describe(page) {
   return {
     file: page.title.replace(/^[^:]+:/, ''),
     width: info.width, height: info.height, mime: info.mime,
-    credit: [(get('Attribution') || get('Artist') || '作者不詳').slice(0, 40), get('LicenseShortName')].filter(Boolean).join('／'),
-    about: get('ImageDescription').slice(0, 60),
+    credit: [shorten(get('Attribution') || get('Artist') || '作者不詳', 120), get('LicenseShortName')].filter(Boolean).join('／'),
+    about: shorten(get('ImageDescription'), 60),
   };
+}
+
+function nap(sec) { return new Promise(function (r) { setTimeout(r, sec * 1000); }); }
+
+// 雲端環境和公司網路常要走 HTTPS_PROXY，Node 內建的 fetch 不理這個設定，只好自己跟代理要一條通道
+function viaProxy(proxy, url, opts) {
+  var p = new URL(/^https?:/.test(proxy) ? proxy : 'http://' + proxy), u = new URL(url), port = u.hostname + ':443';
+  var headers = { Host: port };
+  if (p.username) headers['Proxy-Authorization'] = 'Basic ' + Buffer.from(decodeURIComponent(p.username + ':' + p.password)).toString('base64');
+  return new Promise(function (resolve, reject) {
+    (p.protocol === 'https:' ? https : http).request({ host: p.hostname, port: p.port, method: 'CONNECT', path: port, headers: headers, signal: opts.signal })
+      .on('connect', function (res, socket) {
+        if (res.statusCode !== 200) { socket.destroy(); reject(new Error('代理伺服器回 HTTP ' + res.statusCode)); return; }
+        https.get({ host: u.hostname, path: u.pathname + u.search, headers: opts.headers, signal: opts.signal, socket: socket, agent: false }, function (r) {
+          var body = [];
+          r.on('data', function (d) { body.push(d); }).on('error', reject).on('end', function () {
+            socket.destroy();
+            resolve({
+              ok: r.statusCode < 300, status: r.statusCode, headers: { get: function (k) { return r.headers[k]; } },
+              json: async function () { return JSON.parse(Buffer.concat(body).toString()); },
+            });
+          });
+        }).on('error', reject);
+      })
+      .on('error', reject).end();
+  });
+}
+
+function request(url, opts) {
+  var proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  return proxy ? viaProxy(proxy, url, opts) : fetch(url, opts);
+}
+
+function offline(why) {
+  return Object.assign(new Error((/429|503|busy|lag|limit/.test(why) ? 'Wikimedia 現在忙不過來（' : '連不到 Wikimedia（') + why + '）'), { offline: true });
+}
+
+// 維基會請太頻繁的來源稍等（雲端環境共用網址，很常遇到）。至少等它說的秒數，而且每次加倍。
+// 搜尋忙線時回的是 200 加一段 error，沒看就會誤以為這個地方沒有照片
+async function ask(url, fetcher) {
+  for (var tries = 0; ; tries++) {
+    var res, body, why;
+    try {
+      res = await (fetcher || request)(url, { headers: { 'User-Agent': AGENT }, signal: AbortSignal.timeout(15000) });
+      body = res.ok ? await res.json() : null;
+    } catch (e) {
+      throw offline(/Abort|Timeout/.test(e.name) ? '等了 15 秒沒回應' : (e.cause && (e.cause.code || e.cause.message)) || e.code || e.message);
+    }
+    if (body && !body.error) return body;
+    why = body ? body.error.code : 'HTTP ' + res.status;
+    if (tries === 4 || !/HTTP (429|503)|busy|lag|limit/.test(why)) throw offline(why);
+    await module.exports.nap(Math.min(Math.max(Number(res.headers && res.headers.get('retry-after')) || 0, Math.pow(2, tries)), 30));
+  }
 }
 
 async function query(params, fetcher) {
@@ -65,9 +122,7 @@ async function query(params, fetcher) {
     action: 'query', format: 'json', formatversion: '2', prop: 'imageinfo', iiprop: 'size|mime|extmetadata',
     iiextmetadatafilter: 'Artist|Attribution|LicenseShortName|ImageDescription', iiextmetadatalanguage: 'zh',
   }, params);
-  var res = await (fetcher || fetch)(API + '?' + new URLSearchParams(q), { headers: { 'User-Agent': AGENT }, signal: AbortSignal.timeout(15000) });
-  if (!res.ok) throw new Error('Wikimedia 回 HTTP ' + res.status);
-  return (await res.json()).query || {};
+  return (await ask(API + '?' + new URLSearchParams(q), fetcher)).query || {};
 }
 
 // 橫的、夠大的點陣圖才適合放卡片；照搜尋相關度排
@@ -92,40 +147,47 @@ async function lookup(files, fetcher) {
   }, {});
 }
 
-// 核對整份行程的照片：查得到就補授權，查無此檔就報出來，沒照片的列候選。只改 photo 與 photoCredit 兩欄
-async function review(trip, fetcher) {
-  var slots = [], report = { changed: 0, missing: [], candidates: [] };
+function slotsOf(trip) {
+  var out = [];
   (trip.days || []).forEach(function (d, di) {
-    (d.slots || []).forEach(function (s, si) { slots.push({ slot: s, at: 'days[' + di + '].slots[' + si + ']「' + s.name + '」' }); });
+    (d.slots || []).forEach(function (s, si) { out.push({ slot: s, at: 'days[' + di + '].slots[' + si + ']「' + s.name + '」' }); });
   });
+  return out;
+}
 
-  var filled = slots.filter(function (x) { return fileOf(x.slot.photo); });
+// 已經填了照片的：補上網址與授權，查無此檔就報出來。只改 photo 與 photoCredit 兩欄
+async function fill(trip, fetcher) {
+  var filled = slotsOf(trip).filter(function (x) { return fileOf(x.slot.photo); }), out = { total: filled.length, changed: 0, missing: [] };
   for (var i = 0; i < filled.length; i += 40) { // API 一次最多 50 個檔名
     var batch = filled.slice(i, i + 40), info = await lookup(batch.map(function (x) { return fileOf(x.slot.photo); }), fetcher);
     batch.forEach(function (x) {
       var file = fileOf(x.slot.photo), got = info[file];
-      if (!got) { report.missing.push(x.at + ' ' + file); return; }
+      if (!got) { out.missing.push(x.at + ' ' + file); return; }
       if (x.slot.photo === urlOf(got.file) && x.slot.photoCredit) return;
       x.slot.photo = urlOf(got.file);
       x.slot.photoCredit = x.slot.photoCredit || got.credit;
-      report.changed++;
+      out.changed++;
     });
   }
-  for (var k = 0; k < slots.length; k++) { // 維基請大家一個一個來，不要平行打
-    var s = slots[k].slot;
-    if (s.photo || !s.name) continue;
-    var name = s.name.replace(/[（(][^）)]*[）)]/g, '').split(/[・、／]/)[0].trim(), region = String(trip.destination || '').split(/[、・／\/,，]/)[0];
-    var hits = await search((region + ' ' + name).trim(), fetcher);
-    if (!hits.length && region) hits = await search(name, fetcher);
-    report.candidates.push({ at: slots[k].at, hits: hits });
-  }
-  return report;
+  return out;
 }
 
-module.exports = { fileOf: fileOf, urlOf: urlOf, photoOf: photoOf, search: search, lookup: lookup, review: review };
+// 還沒有照片的：找到一站就交給 found 一站，中途斷線時前面的才不會白查
+async function suggest(trip, found, fetcher) {
+  var bare = slotsOf(trip).filter(function (x) { return !x.slot.photo && x.slot.name; });
+  var region = String(trip.destination || '').split(/[、・／\/,，]/)[0];
+  for (var i = 0; i < bare.length; i++) { // 維基請大家一個一個來，不要平行打
+    var name = bare[i].slot.name.replace(/[（(][^）)]*[）)]/g, '').split(/[・、／]/)[0].trim();
+    var hits = await search((region + ' ' + name).trim(), fetcher);
+    if (!hits.length && region) hits = await search(name, fetcher);
+    found(bare[i].at, hits);
+  }
+}
+
+module.exports = { fileOf: fileOf, urlOf: urlOf, photoOf: photoOf, search: search, lookup: lookup, fill: fill, suggest: suggest, nap: nap };
 
 function printHits(hits) {
-  if (!hits.length) console.log('  （找不到合適的，就不放）');
+  if (!hits.length) console.log('  （找不到合適的）');
   hits.forEach(function (p) { console.log('  File:' + p.file + '｜' + p.credit + (p.about ? '｜' + p.about : '')); });
 }
 
@@ -133,19 +195,30 @@ async function main(argv) {
   if (argv[0] === '--search' && argv[1]) { printHits(await search(argv[1])); return 0; }
   if (!argv[0] || argv[0][0] === '-') { console.error('用法：node photos.js <trip.json>　或　node photos.js --search "赤崁樓 台南"'); return 2; }
   var trip = require('./load.js').loadTrip(argv[0]);
-  var out = await review(trip);
-  if (out.changed) fs.writeFileSync(argv[0], JSON.stringify(trip, null, 2) + '\n');
-  console.log('✓ ' + out.changed + ' 張照片補好網址與授權標示');
-  out.missing.forEach(function (m) { console.log('✗ Commons 沒有這個檔，拿掉或換一張：' + m); });
-  out.candidates.forEach(function (c) { console.log('\n' + c.at + ' 還沒有照片，候選：'); printHits(c.hits); });
-  if (out.candidates.length) console.log('\n挑一張確定是那個地方的，把 "photo": "File:檔名" 寫進 trip.json，再跑一次補授權');
+  var done = await fill(trip), n = 0, none = 0;
+  if (done.changed) fs.writeFileSync(argv[0], JSON.stringify(trip, null, 2) + '\n');
+  if (done.changed) console.log('✓ ' + done.changed + ' 張照片補好網址與授權標示');
+  else if (done.total > done.missing.length) console.log('✓ 已經填的照片都沒問題');
+  done.missing.forEach(function (m) { console.log('✗ Commons 沒有這個檔，拿掉或換一張：' + m); });
+  try {
+    await suggest(trip, function (at, hits) {
+      n++;
+      if (!hits.length) none++;
+      console.log('\n' + at + ' 還沒有照片，候選：');
+      printHits(hits);
+    });
+  } catch (e) {
+    if (!n && !done.total) throw e;
+    console.log('\n' + e.message + '，後面的站沒查完。先把找到的填好，再跑一次就會查剩下的');
+  }
+  if (n > none) console.log('\n挑一張確定是那個地方的，把 "photo": "File:檔名" 寫進 trip.json，再跑一次補授權');
+  if (none) console.log('\n國外的地方中文常找不到，用當地文字或英文再找一次：node photos.js --search "美ら海水族館"');
   return 0;
 }
 
 if (require.main === module) {
   main(process.argv.slice(2)).then(function (code) { process.exitCode = code; }, function (e) {
-    var why = (e.cause && (e.cause.code || e.cause.message)) || e.message;
-    console.error('✗ ' + (/fetch|abort|timeout|HTTP/i.test(e.message + e.name) ? '連不到 Wikimedia（' + why + '）。照片是加分項，這次不放也沒關係，頁面不會留空框' : e.message));
+    console.error('✗ ' + e.message + (e.offline ? '。照片是加分項，這次不放也沒關係，頁面不會留空框' : ''));
     process.exitCode = 1;
   });
 }

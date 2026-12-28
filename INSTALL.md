@@ -14,7 +14,7 @@
 
 做好的 HTML 會出現在對話裡，下載下來就能用。
 
-這個環境連不到 Wikimedia，所以頁面不會有照片，其他功能都一樣。
+這個環境預設連不到 Wikimedia，所以頁面不會有照片，其他功能都一樣。想要照片，看下面的[常見問題](#常見問題)。
 
 ## Claude Code
 
@@ -68,6 +68,9 @@ iPhone 從「檔案」或 LINE 點開 HTML 只是預覽，不會執行程式。�
 
 **地圖一直是示意圖。**
 沒連上網路，或圖資單位暫時連不上，頁面會留在示意圖。連上後重新整理就好。
+
+**頁面上沒有照片。**
+照片是到 Wikimedia Commons 找的，Claude 執行的環境要連得到 `commons.wikimedia.org`。Claude 網頁版在設定的 Capabilities 裡，把它加進「Allow network egress」允許的網域（團隊方案要請管理員加）；Claude Code 雲端版在環境設定的網路存取裡加；裝在自己電腦上的不用設定。冷門的地方本來就可能沒有照片。
 
 **想移除。**
 Claude Code 輸入 `/plugin uninstall travel-plan-tw@travel-plan-tw`。產生過的行程頁是獨立的檔案，不會受影響。

@@ -81,3 +81,8 @@ test('fileName：去掉各系統不收的字元，全空有備援', function () 
   assert.strictEqual(b.fileName('???'), '旅遊行程');
   assert.strictEqual(b.fileName(undefined), '旅遊行程');
 });
+
+test('頁面記得是哪一版做的，回報問題和改舊頁面都用得到', function () {
+  var version = /version: "([\d.]+)"/.exec(fs.readFileSync(path.join(__dirname, '../travel-plan-tw/SKILL.md'), 'utf8'))[1];
+  assert.ok(b.buildPage(fullTrip()).includes('<meta name="generator" content="travel-plan-tw ' + version + '">'));
+});

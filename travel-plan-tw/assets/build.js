@@ -25,12 +25,13 @@ function resolveTheme(trip, theme) {
 }
 
 // 純函式，可單元測試。佔位符一次掃完、填進去的內容不再掃：行程標題寫 {{SCRIPT}} 也只是普通文字
-function buildHTML(template, trip, script, theme) {
+function buildHTML(template, trip, script, theme, version) {
   var clean = schema.checkShape(trip).clean; // 型別錯的欄位不進畫面；內嵌的 JSON 維持原樣
   var fill = {
     TITLE: render.esc(clean.title || '旅遊行程'),
     DESCRIPTION: render.esc(render.describe(clean)),
     THEME: resolveTheme(trip, theme),
+    VERSION: version || '',
     BODY: render.renderBody(clean),
     // < 跳脫讓 JSON 內的 </script> 或任何 HTML 都無法逃出 script 區塊
     TRIP_JSON: JSON.stringify(trip, null, 1).replace(/</g, '\\u003c'),
@@ -41,10 +42,12 @@ function buildHTML(template, trip, script, theme) {
   return template.replace(/\{\{([A-Z_]+)\}\}/g, function (all, key) { return fill[key] === undefined ? all : fill[key]; });
 }
 
-// 讀進同資料夾的樣板與頁面腳本，組出整頁
+// 讀進同資料夾的樣板與頁面腳本，組出整頁。版本號只寫在 SKILL.md，不另外抄一份
 function buildPage(trip, theme) {
   function asset(name) { return fs.readFileSync(path.join(__dirname, name), 'utf8'); }
-  return buildHTML(asset('template.html'), trip, asset('map.js') + '\n' + asset('page.js'), theme);
+  var version;
+  try { version = /^\s*version:\s*"?([\d.]+)/m.exec(asset('../SKILL.md')); } catch (e) { /* 只帶走 assets/ 的人沒有這個檔，頁面照樣要做得出來 */ }
+  return buildHTML(asset('template.html'), trip, asset('map.js') + '\n' + asset('page.js'), theme, version && version[1]);
 }
 
 // 沒指定 -o 時拿標題當檔名，去掉各系統不收的字元

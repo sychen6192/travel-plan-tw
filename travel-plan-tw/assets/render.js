@@ -269,7 +269,7 @@ function legIcon(mode) {
 function legHTML(s, prev, ate) {
   var t = s.transport || {};
   var how = [t.mode, t.duration, t.fare].filter(Boolean).join('・');
-  var start = t.from || (ate && prev ? prev.name : ''), from = start ? '從' + start + '過去' : '';
+  var start = t.from || (ate && prev ? prev.name : ''), from = start && !/^從/.test(t.mode || '') ? '從' + start + '過去' : '';
   var route = prev && hasCoord(s) && (!t.from || t.from === prev.name)
     ? link('leg__go', map.buildDirLink(prev.lat, prev.lng, s.lat, s.lng, t.mode), '看路線') : '';
   if (!how && !route) return '';

@@ -95,10 +95,21 @@ test('extract → 改 → build：資料原封不動繞一圈', function (t) {
   s.run('build.js', ['trip.json', '-o', 'a.html']);
   var r = s.run('extract.js', ['a.html']);
   assert.strictEqual(r.code, 0, r.out);
-  assert.match(r.out, /days\[0\] 2026-10-10：\[0\] 赤崁樓、\[1\] 林百貨、\[2\] 花園夜市/);
+  assert.match(r.out, /days\[0\] 2026-10-10 .+：\[0\] 赤崁樓、\[1\] 林百貨、\[2\] 花園夜市/);
+  assert.doesNotMatch(r.out, /舊版/);
   assert.deepStrictEqual(JSON.parse(s.read('a.trip.json')), fullTrip());
   assert.strictEqual(s.run('build.js', ['a.trip.json', '-o', 'b.html']).code, 0);
   assert.strictEqual(s.read('b.html'), s.read('a.html'), '沒改資料，重組出來要一模一樣');
+});
+
+test('extract：2.0 之前做的頁面會說一聲，重組後外觀會變', function (t) {
+  var s = sandbox(t);
+  s.write('trip.json', fullTrip());
+  s.run('build.js', ['trip.json', '-o', 'a.html']);
+  s.write('old.html', s.read('a.html').replace(/<meta name="generator"[^>]*>/, ''));
+  var r = s.run('extract.js', ['old.html']);
+  assert.strictEqual(r.code, 0, r.out);
+  assert.match(r.out, /舊版.*外觀會變/);
 });
 
 test('extract：不蓋掉還沒重組的修改', function (t) {

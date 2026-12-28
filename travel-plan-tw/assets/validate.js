@@ -313,6 +313,10 @@ function checkTodos(t, out, opts) {
     if (r.leadDays !== undefined && !(r.leadDays >= 0 && r.leadDays <= 730 && r.leadDays % 1 === 0)) {
       out.errors.push('reminders[' + i + '].leadDays 要是 0 到 730 的整數，現在是 ' + r.leadDays);
     }
+    // 「先註冊好會員，隔天零點就開賣」是開賣前的期限，不算
+    if (!r.opens && /(開賣|開搶|搶票|開放(訂|預|購).{0,2})$/.test(r.item || '') && !/就開|註冊|會員/.test(r.item)) {
+      out.warnings.push(at + ' 寫的是開賣日，補上 "opens": true，頁面和行事曆才會說「開放」，不然會變成「最晚這天」');
+    }
     if (r.time && parse.parseStart(r.time) === null) out.warnings.push(at + ' time「' + r.time + '」看不懂，要寫成 10:00 這樣的台灣時間');
     if (r.date && days.length && (r.date < parse.addDays(days[0].date, -1) || r.date > parse.addDays(days[days.length - 1].date, 1))) {
       out.warnings.push(at + ' date 寫 ' + r.date + '，不在行程期間。date 是用到那張票的日子，不是要處理的日子');

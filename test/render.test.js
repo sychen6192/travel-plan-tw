@@ -154,6 +154,8 @@ test('交通從上一個行程點算：中間吃過飯就寫明從哪裡出發�
   var t = fullTrip();
   delete t.days[0].slots[1].transport;
   assert.match(r.renderDay(t, 0), /<p>從赤崁樓過去<a/, '沒寫交通方式也說得通');
+  t.days[0].slots[1].transport = { mode: '從國華街走路', duration: '約 8 分鐘' };
+  assert.match(flat(r.renderDay(t, 0)), /<p>從國華街走路・約 8 分鐘/, '自己寫了從哪裡出發，就不再加一次');
 });
 
 test('已訂的班次排進當天：照出發時間插入，搭完車的下一站從到站算起', function () {

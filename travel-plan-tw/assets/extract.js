@@ -9,7 +9,7 @@ var loadTrip = require('./load.js').loadTrip;
 function outline(trip) {
   return (Array.isArray(trip.days) ? trip.days : []).map(function (d, i) {
     var names = ((d && d.slots) || []).map(function (s, j) { return '[' + j + '] ' + (s && s.name); });
-    return 'days[' + i + '] ' + (d && d.date) + '：' + (names.join('、') || '（沒有行程點）');
+    return 'days[' + i + '] ' + [d && d.date, d && d.theme].filter(Boolean).join(' ') + '：' + (names.join('、') || '（沒有行程點）');
   });
 }
 
@@ -33,6 +33,8 @@ function main(argv) {
   fs.writeFileSync(out, JSON.stringify(trip, null, 2) + '\n');
   console.log('✓ 已取出 ' + path.resolve(out));
   outline(trip).forEach(function (l) { console.log('  ' + l); });
+  var page = fs.readFileSync(input, 'utf8');
+  if (/^\s*</.test(page) && !/<meta name="generator" content="travel-plan-tw/.test(page)) console.log('  這份是舊版（2.0 之前）做的，重組後外觀會變');
   return 0;
 }
 
