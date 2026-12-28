@@ -26,7 +26,7 @@
 
 **Claude 網頁版和桌面版**：到[下載頁](https://github.com/sychen6192/travel-plan-tw/releases/latest)抓 `travel-plan-tw.zip`，在 Skills 設定裡上傳。
 
-圖文步驟、手動安裝、其他 AI 工具的裝法，都在[安裝指南](INSTALL.md)。
+詳細步驟、手動安裝、其他 AI 工具的裝法，都在[安裝指南](INSTALL.md)。
 
 ## 怎麼用
 
