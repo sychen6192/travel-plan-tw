@@ -52,7 +52,8 @@ function travelModeOf(mode) {
   if (/捷運|地鐵|公車|巴士|客運|火車|台鐵|臺鐵|高鐵|電車|JR|新幹線|單軌|輕軌|接駁|渡輪|纜車|好行|MRT|metro|train|bus/i.test(s)) return 'transit';
   if (/自駕|租車|開車|計程車|叫車|包車|機車|uber|grab|taxi/i.test(s)) return 'driving';
   if (/單車|腳踏車|自行車|bike/i.test(s)) return 'bicycling';
-  if (/[\u4e00-\u9fff]線|特急|快線|快鐵|liner|express|KTX/i.test(s)) return 'transit'; // 只寫路線名：「銀座線」「京成 Skyliner」。放在自駕後面，「自駕走海線」才不會被當成搭車
+  // 只寫路線名：「銀座線」「京成 Skyliner」。放在自駕後面，「自駕走海線」才不會被當成搭車；海岸線、步行路線不是車
+  if (/(?![岸路沿動稜際])[\u4e00-\u9fff]線|特急|快線|快鐵|liner|express|KTX/i.test(s)) return 'transit';
   return /步行|走路|散步|徒步/.test(s) ? 'walking' : '';
 }
 

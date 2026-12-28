@@ -205,8 +205,8 @@ function checkRides(t, out) {
   ((t.transport || {}).booked || []).forEach(function (x) {
     var go = parse.parseStart(x.time), ride = parse.parseTimeRanges(x.time)[0];
     if (go === null || x.kind === 'car') return;
-    var early = x.kind === 'flight' ? 60 : 0; // 飛機起飛前一小時還沒到機場，肯定來不及
     eachSlot(t, function (s, at, day) {
+      var early = x.kind === 'flight' && !/機場|空港|航廈|airport/i.test(s.name || '') ? 60 : 0; // 起飛前一小時還沒到機場，肯定來不及
       var stop = day.date === x.date && parse.parseRange(s.time);
       // 去程跨過換日線時，當地時間反而比起飛早，沒辦法這樣比
       if (!stop || (day === t.days[0] && ride && ride[1] > 1440)) return;

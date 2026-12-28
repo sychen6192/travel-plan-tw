@@ -197,6 +197,7 @@ test('travelModeOf：台灣人寫交通方式的各種講法', function () {
     '捷運': 'transit', '公車 2 號': 'transit', '台鐵區間車': 'transit', '高鐵': 'transit', '接駁車': 'transit', 'JR 電車': 'transit',
     '單軌電車': 'transit', '渡輪': 'transit', '台鐵＋步行': 'transit', '台灣好行': 'transit',
     '銀座線': 'transit', '京成 Skyliner': 'transit', '淡水信義線＋步行': 'transit', '自駕走海線': 'driving', '自駕，走台 11 線': 'driving',
+    '步行（沿海岸線）': 'walking', '照步行路線走': 'walking', '天際線步道，散步過去': 'walking', '內灣支線': 'transit',
     '': '', '傳送門': '',
   };
   Object.keys(cases).forEach(function (k) { assert.strictEqual(m.travelModeOf(k), cases[k], k); });

@@ -24,7 +24,7 @@
 - `extract.js`：從成品 HTML 取回 `trip.json`，並印出每一站的索引。
 - `photos.js`：到 Wikimedia Commons 找照片，補上作者與授權。
 - `build.js --ics`：另外輸出一份行事曆檔，直接傳給同行的人。
-- 檢核多了三十幾條：沒查公休、交通時間不夠、待到打烊後、跟已訂的班次撞在一起、待辦已過期、座標抄錯、欄位拼錯、非台灣用語等等，完整清單在[資料契約](travel-plan-tw/references/page-contract.md)。
+- 檢核多了約三十條：沒查公休、交通時間不夠、待到打烊後、跟已訂的班次撞在一起、待辦已過期、座標抄錯、欄位拼錯、非台灣用語等等，完整清單在[資料契約](travel-plan-tw/references/page-contract.md)。
 - 瀏覽器實測、六套配色的無障礙對比測試，以及文件與程式對不對得上的測試。
 
 ### 修正
