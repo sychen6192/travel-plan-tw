@@ -47,10 +47,10 @@ test('境外點位（東京、倫敦）：只給 Google', function () {
   assert.strictEqual(m.buildMapAppLinks(LONDON.lat, LONDON.lng, '大英博物館').length, 1);
 });
 
-test('isInTaiwanBBox／isInChinaBBox：台灣不算進中國偏移區', function () {
+test('isInTaiwanBBox／isInChina：台灣不算進中國偏移區', function () {
   assert.strictEqual(m.isInTaiwanBBox(TAIPEI.lat, TAIPEI.lng), true);
-  assert.strictEqual(m.isInChinaBBox(TAIPEI.lat, TAIPEI.lng), false);
-  assert.strictEqual(m.isInChinaBBox(BEIJING.lat, BEIJING.lng), true);
+  assert.strictEqual(m.isInChina(TAIPEI.lat, TAIPEI.lng), false);
+  assert.strictEqual(m.isInChina(BEIJING.lat, BEIJING.lng), true);
   assert.strictEqual(m.isInTaiwanBBox(BEIJING.lat, BEIJING.lng), false);
 });
 
@@ -65,7 +65,7 @@ test('日韓港澳不算中國偏移區：Google 優先、座標不平移', func
     ['澳門', 22.1899, 113.5439],
   ];
   spots.forEach(function (s) {
-    assert.strictEqual(m.isInChinaBBox(s[1], s[2]), false, s[0] + ' 不該算中國');
+    assert.strictEqual(m.isInChina(s[1], s[2]), false, s[0] + ' 不該算中國');
     var links = m.buildMapAppLinks(s[1], s[2], s[0]);
     assert.strictEqual(links[0].label, 'Google 地圖', s[0] + ' 要 Google 優先');
     assert.deepStrictEqual(m.gcj02ToWgs84(s[1], s[2]), { lat: s[1], lng: s[2] }, s[0] + ' 座標不得平移');
@@ -73,16 +73,47 @@ test('日韓港澳不算中國偏移區：Google 優先、座標不平移', func
   // 中國大陸維持原判斷
   [['上海', 31.2304, 121.4737], ['深圳市區', 22.5431, 114.0579], ['青島', 36.0671, 120.3826]]
     .forEach(function (s) {
-      assert.strictEqual(m.isInChinaBBox(s[1], s[2]), true, s[0] + ' 應算中國');
+      assert.strictEqual(m.isInChina(s[1], s[2]), true, s[0] + ' 應算中國');
     });
+});
+
+// [地名, 緯度, 經度]。邊境兩側成對挑，邊界畫歪一點就會有一邊判錯
+var IN_CHINA = [
+  ['北京', 39.9, 116.4], ['珠海拱北', 22.225, 113.55], ['深圳蛇口', 22.485, 113.915], ['三亞', 18.25, 109.5], ['潿洲島', 21.04, 109.12],
+  ['憑祥', 22.1, 106.75], ['德天瀑布', 22.855, 106.722], ['河口', 22.507, 103.96], ['麗江', 26.87, 100.23], ['景洪', 22, 100.8], ['勐臘', 21.48, 101.56],
+  ['瑞麗', 24.01, 97.85], ['騰衝', 25.02, 98.49], ['林芝', 29.65, 94.36], ['拉薩', 29.65, 91.12], ['亞東', 27.48, 88.91], ['珠峰北側大本營', 28.14, 86.85],
+  ['普蘭', 30.29, 81.18], ['喀什', 39.47, 75.99], ['伊寧', 43.91, 81.32], ['喀納斯', 48.7, 87.02], ['敦煌', 40.14, 94.66], ['額濟納', 41.96, 101.07],
+  ['二連浩特', 43.65, 111.98], ['滿洲里', 49.598, 117.378], ['漠河', 52.97, 122.54], ['哈爾濱', 45.8, 126.53], ['綏芬河', 44.4, 131.15], ['延吉', 42.89, 129.51],
+  ['長白山', 42.03, 128.06], ['丹東', 40.12, 124.39], ['大連', 38.91, 121.6], ['威海', 37.51, 122.12], ['嵊泗', 30.73, 122.45], ['平潭', 25.5, 119.79],
+];
+var NOT_CHINA = [
+  ['曼谷', 13.75, 100.5], ['清邁', 18.79, 98.98], ['清萊', 19.91, 99.83], ['普吉', 7.88, 98.39], ['河內', 21.03, 105.85], ['下龍灣', 20.95, 107.08],
+  ['沙壩', 22.34, 103.84], ['老街', 22.486, 103.976], ['河江', 22.83, 104.98], ['諒山', 21.85, 106.76], ['峴港', 16.05, 108.2], ['胡志明市', 10.78, 106.7],
+  ['富國島', 10.22, 103.96], ['龍坡邦', 19.89, 102.13], ['琅南塔', 20.95, 101.4], ['吳哥窟', 13.41, 103.87], ['新加坡', 1.29, 103.85], ['吉隆坡', 3.15, 101.7],
+  ['檳城', 5.41, 100.33], ['沙巴', 5.98, 116.07], ['馬尼拉', 14.6, 120.98], ['長灘島', 11.97, 121.92], ['宿霧', 10.3, 123.9], ['巴拉望', 9.74, 118.74],
+  ['峇里島', -8.5, 115.26], ['仰光', 16.87, 96.2], ['曼德勒', 21.97, 96.08], ['加德滿都', 27.71, 85.32], ['德里', 28.61, 77.21], ['大吉嶺', 27.04, 88.26],
+  ['帕羅', 27.43, 89.42], ['列城', 34.15, 77.58], ['罕薩', 36.32, 74.65], ['阿拉木圖', 43.24, 76.9], ['烏蘭巴托', 47.92, 106.91], ['扎門烏德', 43.73, 111.9],
+  ['海參崴', 43.12, 131.89], ['伯力', 48.48, 135.07], ['平壤', 39.02, 125.75], ['對馬', 34.2, 129.29], ['與那國', 24.45, 122.95],
+];
+
+test('中國範圍照邊界判斷：東南亞、南亞、中亞、蒙古都不算，導航維持 Google、座標不平移', function () {
+  IN_CHINA.forEach(function (s) {
+    assert.strictEqual(m.isInChina(s[1], s[2]), true, s[0] + ' 應算中國');
+    assert.strictEqual(m.buildMapAppLinks(s[1], s[2], s[0])[0].label, '高德地圖', s[0]);
+  });
+  NOT_CHINA.forEach(function (s) {
+    assert.strictEqual(m.isInChina(s[1], s[2]), false, s[0] + ' 不該算中國');
+    assert.match(m.buildNavLink(s[1], s[2], s[0]), /^https:\/\/www\.google\.com\//, s[0]);
+    assert.deepStrictEqual(m.gcj02ToWgs84(s[1], s[2]), { lat: s[1], lng: s[2] }, s[0] + ' 座標不得平移');
+  });
 });
 
 test('離島與海峽對岸分得開：金門馬祖算台灣，廈門福州算中國', function () {
   assert.strictEqual(m.isInTaiwanBBox(24.44, 118.32), true, '金門');
   assert.strictEqual(m.isInTaiwanBBox(26.16, 119.93), true, '馬祖南竿');
   assert.strictEqual(m.isInTaiwanBBox(23.57, 119.58), true, '澎湖');
-  assert.strictEqual(m.isInChinaBBox(24.48, 118.10), true, '廈門島');
-  assert.strictEqual(m.isInChinaBBox(26.07, 119.30), true, '福州');
+  assert.strictEqual(m.isInChina(24.48, 118.10), true, '廈門島');
+  assert.strictEqual(m.isInChina(26.07, 119.30), true, '福州');
   var kinmenLinks = m.buildMapAppLinks(24.44, 118.32, '莒光樓');
   assert.strictEqual(kinmenLinks[0].label, 'Google 地圖', '金門點位要 Google 優先');
 });

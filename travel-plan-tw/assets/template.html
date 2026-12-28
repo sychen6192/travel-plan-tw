@@ -93,8 +93,9 @@ html:not(.js) .js-only { display: none !important; } /* 沒有 JS 時，按了�
 .sec { margin-top: 44px; }
 .sec__title { font-size: 23px; font-weight: 900; margin-bottom: 14px; }
 .fine { color: var(--text-dim); font-size: 14px; margin-top: 10px; }
+.nb { white-space: nowrap; }
 .price { font-weight: 700; font-variant-numeric: tabular-nums; }
-li > .price { flex: none; max-width: 62%; margin-left: auto; text-align: right; } /* 品項讓位給價格，金額才不會從中間斷行 */
+li > .price { margin-left: auto; text-align: right; overflow-wrap: break-word; } /* 放不下就整段換到下一行，不從金額中間拆 */
 small { display: block; font-size: 14px; font-weight: 400; color: var(--text-dim); }
 
 .btn {
@@ -247,6 +248,7 @@ small { display: block; font-size: 14px; font-weight: 400; color: var(--text-dim
 .rating .ico { width: 15px; height: 15px; fill: var(--warn); color: var(--warn); }
 .facts { display: grid; gap: 2px; margin-top: 10px; font-size: 15px; }
 .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.links .btn { padding-inline: 13px; } /* 375px 寬剛好放得下導航、地圖、官網三顆 */
 .done-btn { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 2px solid var(--border); border-radius: 50%; color: var(--text-dim); font-size: 18px; }
 .done-btn[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--bg-card); }
 .is-done .card { opacity: 0.6; }
@@ -258,7 +260,8 @@ small { display: block; font-size: 14px; font-weight: 400; color: var(--text-dim
 .side h4 { font-size: 17px; font-weight: 800; }
 .side__note { color: var(--text-dim); font-size: 15px; }
 .dishes { margin-top: 4px; font-size: 15px; }
-.dishes li { display: flex; gap: 12px; }
+.dishes li { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.dishes li > span:first-child, .budget__label { flex: 1 1 auto; }
 
 /* ============ 交通票券：做成票，撕線以下是票根 ============ */
 .passes, .hotels { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
@@ -277,6 +280,7 @@ small { display: block; font-size: 14px; font-weight: 400; color: var(--text-dim
 .pass__stub::after { right: -9px; clip-path: inset(0 50% 0 0); }
 .pass__date, .pass__code { font-weight: 700; font-variant-numeric: tabular-nums; }
 .pass__note { flex-basis: 100%; color: var(--text-dim); }
+.pass__stub .btn { margin-top: 8px; }
 
 /* ============ 住宿、預算 ============ */
 .area + .area { margin-top: 28px; }
@@ -288,9 +292,10 @@ small { display: block; font-size: 14px; font-weight: 400; color: var(--text-dim
 .hotel__note { color: var(--text-dim); font-size: 15px; }
 .hotel .btn { margin-top: 10px; }
 .budget, .tips { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.budget li { display: flex; align-items: baseline; gap: 14px; padding: 10px 16px; }
+.budget li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding: 10px 16px; }
 .budget li + li, .tips li + li { border-top: 1px solid var(--border); }
 .budget__label { font-weight: 700; }
+.budget small { flex-basis: 100%; }
 .budget__total { background: var(--accent-soft); font-size: 18px; }
 
 /* ============ 行前須知、提醒 ============ */
@@ -298,7 +303,8 @@ small { display: block; font-size: 14px; font-weight: 400; color: var(--text-dim
 .info { break-inside: avoid; margin-bottom: 14px; padding: 14px 16px 16px; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); }
 .info h3 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 17px; font-weight: 800; }
 .alert { margin-top: 10px; padding: 9px 12px; border-radius: var(--radius-sm); background: var(--warn-soft); color: var(--warn); font-size: 15px; font-weight: 700; }
-.plain li { display: flex; align-items: center; gap: 14px; padding: 5px 0; }
+.plain li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 5px 0; }
+.plain li > span:first-child { flex: 1 1 9em; } /* 右邊是長電話或外幣價格時，換到下一行，說明才不會擠成窄欄 */
 .plain .btn { margin-left: auto; white-space: nowrap; }
 .tips li { padding: 11px 16px; }
 .foot { max-width: 1120px; margin: 24px auto 0; padding: 20px 16px 40px; border-top: 1px solid var(--border); color: var(--text-dim); font-size: 14px; }

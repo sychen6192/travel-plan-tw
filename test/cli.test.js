@@ -53,6 +53,15 @@ test('build：--ics 另外輸出行事曆檔', function (t) {
   assert.match(s.read('a.html'), /data-theme="night"/);
 });
 
+test('build：輸出資料夾不存在時說清楚，不丟 stack trace', function (t) {
+  var s = sandbox(t);
+  s.write('trip.json', fullTrip());
+  var r = s.run('build.js', ['trip.json', '-o', path.join('沒有這層', 'a.html')]);
+  assert.strictEqual(r.code, 1);
+  assert.match(r.out, /寫不進 .*a\.html：資料夾不存在/);
+  assert.doesNotMatch(r.out, /at Object|node:fs/);
+});
+
 test('build：參數打錯會說怎麼用，不默默照跑', function (t) {
   var s = sandbox(t);
   s.write('trip.json', fullTrip());

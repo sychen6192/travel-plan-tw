@@ -43,7 +43,7 @@ function photoOf(slot) {
 
 function plain(html) {
   return String(html || '').replace(/<[^>]*>/g, ' ')
-    .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(n); })
+    .replace(/&#(\d+);/g, function (_, n) { return n <= 0x10FFFF ? String.fromCodePoint(n) : ''; })
     .replace(/&(nbsp|lt|gt|quot|amp);/g, function (_, n) { return { nbsp: ' ', lt: '<', gt: '>', quot: '"', amp: '&' }[n]; })
     .replace(/\s+/g, ' ').trim();
 }

@@ -20,7 +20,7 @@ var AMAP_TAIL = '&coordinate=wgs84&callnative=1&src=travel-plan-tw';
 
 // 從現在位置導航到這個點
 function buildNavLink(lat, lng, label) {
-  return isInChinaBBox(lat, lng)
+  return isInChina(lat, lng)
     ? 'https://uri.amap.com/navigation?to=' + lng + ',' + lat + ',' + encodeURIComponent(label || '') + AMAP_TAIL
     : 'https://www.google.com/maps/dir/?api=1&destination=' + lat + ',' + lng;
 }
@@ -36,7 +36,7 @@ function buildMapAppLinks(lat, lng, label, query) {
     label: '高德地圖',
     url: 'https://uri.amap.com/marker?position=' + lng + ',' + lat + '&name=' + encodeURIComponent(label) + AMAP_TAIL,
   };
-  return isInChinaBBox(lat, lng) ? [amap, google] : [google];
+  return isInChina(lat, lng) ? [amap, google] : [google];
 }
 
 // 行程寫的交通方式 → Google 的 travelmode。混搭時取比較「遠」的那種（台鐵＋步行 → transit）；認不得回空字串
@@ -53,7 +53,7 @@ var AMAP_MODE = { transit: 'bus', driving: 'car', bicycling: 'ride', walking: 'w
 // 兩點間路線。沒寫交通方式就不指定，讓地圖 App 用使用者自己的偏好
 function buildDirLink(fromLat, fromLng, toLat, toLng, mode) {
   var travel = travelModeOf(mode);
-  if (isInChinaBBox(fromLat, fromLng) && isInChinaBBox(toLat, toLng)) {
+  if (isInChina(fromLat, fromLng) && isInChina(toLat, toLng)) {
     return 'https://uri.amap.com/navigation?from=' + fromLng + ',' + fromLat + '&to=' + toLng + ',' + toLat
       + (travel ? '&mode=' + AMAP_MODE[travel] : '') + AMAP_TAIL;
   }
@@ -67,7 +67,7 @@ function buildDirLink(fromLat, fromLng, toLat, toLng, mode) {
 // 兩站以下用站間連結就夠；中國境內、或超過上限（會默默少掉幾站）回空字串。
 function buildDayRoute(points, modes) {
   if (points.length < 3 || points.length > 11) return '';
-  if (points.some(function (p) { return isInChinaBBox(p.lat, p.lng); })) return '';
+  if (points.some(function (p) { return isInChina(p.lat, p.lng); })) return '';
   var at = points.map(function (p) { return p.lat + ',' + p.lng; });
   var travel = (modes || []).map(travelModeOf);
   var same = travel.length && travel[0] !== 'transit' && travel.every(function (t) { return t === travel[0]; }) ? travel[0] : '';
@@ -82,19 +82,43 @@ function buildDayRoute(points, modes) {
 var GCJ_A = 6378245.0;
 var GCJ_EE = 0.00669342162296594323;
 
-// 這個判斷的用途是「Google 地圖在此不可用、圖資為 GCJ-02」的中國大陸範圍。
-// 傳統大框（GCJ 演算法慣用）把沖繩、九州、南韓、港澳全掃進去——那些地方用 WGS-84
-// 且 Google 正常，必須排除，否則沖繩行程會拿到高德優先的連結、座標還被錯誤平移。
-// 範圍框在海上邊界難免有零星誤差（舟山東極島、深圳羅湖貼著香港），影響僅止於連結排序。
-function isInChinaBBox(lat, lng) {
-  var big = lng >= 72.004 && lng <= 137.8347 && lat >= 0.8293 && lat <= 55.8271;
-  if (!big || isInTaiwanBBox(lat, lng)) return false;
-  var japan = (lat >= 23.8 && lat <= 46.2 && lng >= 128.5)            // 本土四島西緣（九州、對馬）以東
-    || (lat >= 23.8 && lat <= 30.5 && lng >= 122.4 && lng <= 132.0);  // 琉球弧（與那國—沖繩—奄美）
-  var korea = lat >= 33.0 && lat <= 38.75 && lng >= 124.6;            // 南韓含濟州；緯度上限避開中國東北
-  var hkmo = (lat >= 22.13 && lat <= 22.52 && lng >= 113.82 && lng <= 114.45)  // 香港
-    || (lat >= 22.06 && lat <= 22.22 && lng >= 113.52 && lng <= 113.62);       // 澳門
-  return !(japan || korea || hkmo);
+// 中國大陸（含海南）的簡化邊界，緯度、經度交錯，順時針繞一圈。
+// 不能用常見的「經緯度大框」：曼谷、河內、新加坡、沖繩都會掉進框裡，導航按鈕就變成打開高德地圖。
+// 陸上貼著邊境城市走，誤差幾公里；海上畫得寬一點，才收得進沿海的島。
+var CHINA_BORDER = [
+  53.4,121.5, 53.6,123.4, 52.9,125.7, 51.7,126.9, 50.3,127.55, 49.6,127.9, 49.4,129.3, 48.9,130.6, 47.7,131, 47.7,132.6,
+  48.1,133.6, 48.45,134.4, 48.35,134.75, 47.3,134.2, 46.5,134, 45.8,133.5, 45.2,133, 44.95,131.9, 44.4,131.3, 43.5,131.25,
+  42.9,130.95, 42.42,130.62, 42.6,130.5, 42.85,130.25, 43,129.95, 42.4,129.35, 42.05,128.9, 41.95,128.1, 41.38,128.3,
+  41.4,127.9, 41.78,126.95, 41.08,126.25, 40.45,125, 40.1,124.42, 39.6,124, 37.3,123, 31,123.3, 29,122.9, 27.3,121.6,
+  26,120.6, 25,119.8, 23.6,118, 22.2,115.8, 21.5,113.8, 21.3,112.5, 20.6,111.4, 18.9,111, 18,109.7, 18.1,108.7,
+  19.4,108.4, 20.9,108.9, 21.5,108, 21.6,107.4, 21.95,106.7, 22.3,106.55, 22.88,106.65, 22.95,105.85, 23.4,105.33,
+  22.85,104.7, 22.8,104.3, 22.5,103.97, 22.6,103.6, 22.75,103.2, 22.4,102.5, 22.45,101.75, 21.6,101.8, 21.15,101.75,
+  21.2,101.2, 21.55,101.1, 21.5,100.5, 21.65,100, 22.1,99.4, 22.9,99.25, 23.1,98.9, 23.7,98.82, 24.05,98.2, 23.88,97.6,
+  24.5,97.55, 25.3,98.1, 26,98.55, 27.6,98.2, 28.2,98.2, 28.3,97.2, 29.2,96.1, 29.05,95.3, 28.7,94.2, 28.2,93.3,
+  27.85,92.2, 27.75,91.7, 28.05,91.2, 28.2,89.7, 27.75,89.2, 27.35,88.98, 27.35,88.85, 28,88.8, 27.9,87, 28.1,86.7,
+  27.95,85.95, 28.3,85.7, 28.27,85.3, 28.75,84.4, 29.3,84.1, 29.3,83.5, 30.05,82.2, 30.3,81.45, 30.15,81.1, 31,79.6,
+  31.9,78.7, 32.6,79, 33.6,78.95, 34.6,78.4, 35.5,77.9, 35.9,76.5, 36.8,75.4, 37.1,74.6, 38.5,74.6, 38.7,73.9, 39.5,73.6,
+  40.4,74.8, 40.4,76.3, 41,77, 41.1,78.1, 41.9,79.9, 42.2,80.2, 43,80.4, 44.2,80.35, 45,79.9, 45.25,82.5, 46,82.4,
+  46.8,82.7, 47.2,83.1, 47.05,85.4, 48.4,85.6, 48.6,86.6, 49.15,87.3, 49.1,87.9, 48.1,89, 47.7,90.1, 46.9,91, 45.3,90.8,
+  45,93.5, 44.3,95.2, 42.8,96.3, 42.6,101.7, 41.7,105, 42.4,107.4, 42.5,109.5, 43.3,110.6, 43.72,111.95, 44.4,111.5,
+  45.1,111.9, 44.8,113.6, 45.7,116.3, 46.4,117.4, 46.7,119.8, 47.2,119.7, 47.7,119, 48,118, 47.7,116.5, 47.8,115.6,
+  48.3,115.6, 49.85,116.7, 49.65,117.5, 50.1,119.2, 51.4,119.75, 52.3,120.7, 52.6,120.1, 53.2,120.9,
+];
+
+// 「Google 地圖在這裡打不開、圖資是 GCJ-02」的範圍：決定連結給誰、座標要不要轉換
+function isInChina(lat, lng) {
+  if (isInTaiwanBBox(lat, lng)) return false;
+  var hongKong = lat >= 22.13 && lat <= (lng < 113.97 ? 22.44 : 22.52) && lng >= 113.82 && lng <= 114.45;
+  var macau = lat >= 22.06 && lat <= 22.22 && lng >= 113.52 && lng <= 113.62;
+  if (hongKong || macau) return false;
+  // 往東畫一條水平線，穿過邊界奇數次就是在裡面
+  for (var i = 0, n = CHINA_BORDER.length, inside = false; i < n; i += 2) {
+    var a = CHINA_BORDER[i], b = CHINA_BORDER[(i + 2) % n];
+    if ((a > lat) === (b > lat)) continue;
+    var x = CHINA_BORDER[i + 1], y = CHINA_BORDER[(i + 3) % n];
+    if (lng < x + (lat - a) / (b - a) * (y - x)) inside = !inside;
+  }
+  return inside;
 }
 
 // 台灣用 WGS-84，不屬 GCJ-02 偏移區，也不該在地圖連結裡把高德排前面。
@@ -146,7 +170,7 @@ function gcjTransformLng(x, y) {
 }
 
 function gcj02ToWgs84(lat, lng) {
-  if (!isInChinaBBox(lat, lng)) return { lat: lat, lng: lng };
+  if (!isInChina(lat, lng)) return { lat: lat, lng: lng };
   var dLat = gcjTransformLat(lng - 105.0, lat - 35.0);
   var dLng = gcjTransformLng(lng - 105.0, lat - 35.0);
   var radLat = lat / 180.0 * Math.PI;
@@ -302,7 +326,7 @@ if (typeof module !== 'undefined' && module.exports) {
     travelModeOf: travelModeOf,
     buildDirLink: buildDirLink,
     buildDayRoute: buildDayRoute,
-    isInChinaBBox: isInChinaBBox,
+    isInChina: isInChina,
     isInTaiwanBBox: isInTaiwanBBox,
     isInJapanBBox: isInJapanBBox,
     inferTimezone: inferTimezone,

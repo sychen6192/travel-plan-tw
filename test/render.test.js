@@ -4,6 +4,7 @@ var r = require('../travel-plan-tw/assets/render.js');
 var fullTrip = require('./fixtures/trip.js');
 
 function count(html, piece) { return html.split(piece).length - 1; }
+function flat(html) { return html.replace(/<span class="nb">([^<]*)<\/span>/g, '$1'); } // 拿掉只管折行的標記，比對文字用
 function inOrder(html, pieces) {
   pieces.reduce(function (from, p) {
     var at = html.indexOf(p, from);
@@ -49,6 +50,27 @@ test('加入行事曆是 data URI，沒有帶時間的項目就不出現', funct
   assert.doesNotMatch(r.renderHeader({ title: 'X', days: [] }), /加入行事曆/);
 });
 
+test('金額、時段、時長包成不折行的單位，其他文字照常折行', function () {
+  function units(s) {
+    var html = r.renderTips({ tips: [s] });
+    assert.ok(flat(html).indexOf(r.esc(s)) !== -1, '字一個都不能少：' + s);
+    return (html.match(/<span class="nb">[^<]*/g) || []).map(function (x) { return x.slice(17); });
+  }
+  assert.deepStrictEqual(units('約 ¥10,800–11,900／晚（約 NT$2,270–2,500）'), ['約 ¥10,800–11,900／晚', '約 NT$2,270–2,500']);
+  assert.deepStrictEqual(units('雙人房 NT$3,399 起，總共約 NT$8,000–9,000／人'), ['NT$3,399 起', '約 NT$8,000–9,000／人']);
+  assert.deepStrictEqual(units('週三至週五 08:30–15:00，車程約 1 小時 20 分鐘'), ['08:30–15:00', '約 1 小時 20 分鐘']);
+  assert.deepStrictEqual(units('走 40–50 分鐘，打 0800-011-765'), ['40–50 分鐘', '0800-011-765']);
+  assert.deepStrictEqual(units('1932 年開的百貨，3 天 2 夜，A&B 說 <b>it\'s</b>'), []);
+});
+
+test('只有一個地圖可選時按鈕寫「地圖」，有好幾個才寫是哪一家', function () {
+  var t = fullTrip();
+  assert.match(r.renderDay(t, 0), /<\/svg>地圖<\/a>/);
+  assert.doesNotMatch(r.renderDay(t, 0), />Google 地圖</);
+  Object.assign(t.days[0].slots[0], { lat: 31.2397, lng: 121.4998 });
+  assert.match(r.renderDay(t, 0), /高德地圖<[\s\S]*Google 地圖</);
+});
+
 test('總覽：每天一行，編號跟時間軸、地圖一致，連到當天', function () {
   var t = fullTrip();
   t.days.push({ date: '2026-10-11', theme: '安平', slots: [{ period: 'morning', name: '安平古堡', lat: 23.0016, lng: 120.1606 }] });
@@ -60,9 +82,17 @@ test('總覽：每天一行，編號跟時間軸、地圖一致，連到當天',
 
 test('待辦：照截止日排，開放訂票寫「開放」、最後期限寫「前」', function () {
   var html = r.renderChecklist(fullTrip());
-  inOrder(html, ['9/12（六）開放', '高鐵早鳥票', '10/3（六）前', '預約赤崁樓夜間導覽']);
+  inOrder(html, ['9/11（五）開放', '高鐵早鳥票', '10/3（六）前', '預約赤崁樓夜間導覽']);
+  assert.match(html, /出發前 29 天/);
   assert.match(html, /type="checkbox"[^>]*value="高鐵早鳥票"/, '勾選記憶用內容當鍵，不用順序');
   assert.match(html, /<label for="todo-0">/);
+});
+
+test('待辦：從 date 算的也標出發前幾天，旅途中的標第幾天', function () {
+  var t = fullTrip();
+  t.days.push({ date: '2026-10-11', slots: [] }, { date: '2026-10-12', slots: [] });
+  t.reminders = [{ item: '回程票', date: '2026-10-12', leadDays: 28, opens: true }, { item: '取票', date: '2026-10-12', leadDays: 0 }];
+  inOrder(r.renderChecklist(t), ['9/14（一）開放', '回程票', '出發前 26 天', '10/12（一）前', '取票', 'Day 3']);
 });
 
 test('時間軸：餐飲插在對的時間，當晚住宿排最後', function () {
@@ -79,6 +109,12 @@ test('mergeMeals：沒寫時間照餐別，早餐不會跑到夜市後面', func
   assert.deepStrictEqual(names, ['早餐', 'A', '午餐', 'B', '晚餐', 'C', '不明餐別']);
 });
 
+test('mergeMeals：宵夜寫 00:10 排在當晚最後，不會跑到早上', function () {
+  var names = r.mergeMeals([{ name: 'A', time: '10:00' }, { name: 'B', time: '21:00' }], [{ meal: '宵夜', time: '00:10' }])
+    .map(function (x) { return x.meal ? x.meal.meal : x.slot.name; });
+  assert.deepStrictEqual(names, ['A', 'B', '宵夜']);
+});
+
 test('mergeMeals：行程點沒寫時間也不會被排到前一站前面', function () {
   var names = r.mergeMeals([{ name: 'A', time: '15:00' }, { name: 'B', period: 'noon' }], [{ meal: '午餐' }])
     .map(function (x) { return x.meal ? x.meal.meal : x.slot.name; });
@@ -86,8 +122,8 @@ test('mergeMeals：行程點沒寫時間也不會被排到前一站前面', func
 });
 
 test('行程點：契約裡的欄位都看得到', function () {
-  var html = r.renderDay(fullTrip(), 0);
-  ['Day 1', '10/10（六）', '古蹟與小吃', '下午最熱', '當日二選一', '方案 A 奇美博物館', '09:00', '–10:30', '4.4', '清晨人少好拍',
+  var html = flat(r.renderDay(fullTrip(), 0));
+  ['Day 1', '10/10（六）', '古蹟與小吃', '下午最熱', '也可以這樣排', '方案 A 奇美博物館', '09:00', '–10:30', '4.4', '清晨人少好拍',
     '08:30–21:30', '除夕休', '全票 NT$70', '夜間點燈', '要提前 7 天預訂', '步行・約 10 分鐘・免費', '散步地圖', '官網', '賣完就收', '15:00 後入住']
     .forEach(function (s) { assert.ok(html.indexOf(s) !== -1, '少了「' + s + '」'); });
 });
@@ -107,6 +143,14 @@ test('站間路線：第一站沒有「看路線」，後面的站照交通方�
   assert.match(html, /travelmode=driving/);
   assert.match(html, /leg leg--walk/, '走路那段畫成點線');
   assert.match(html, /整天路線/);
+});
+
+test('交通從上一個行程點算：中間吃過飯就寫明從哪裡出發，晚上怎麼回去也看得到', function () {
+  var html = flat(r.renderDay(fullTrip(), 0));
+  inOrder(html, ['阿堂鹹粥', '從赤崁樓過去：公車 103 路・約 12 分鐘', '林百貨', '<p>計程車・約 10 分鐘', '花園夜市', '阿川鹹酥雞', '<p>公車 0 左・約 20 分鐘・NT$18', '末班車', '今晚住']);
+  var t = fullTrip();
+  delete t.days[0].slots[1].transport;
+  assert.match(r.renderDay(t, 0), /<p>從赤崁樓過去<a/, '沒寫交通方式也說得通');
 });
 
 test('有 destination 時地圖連結用名稱搜尋，開得到店家頁', function () {
@@ -185,7 +229,7 @@ test('住宿：訂好的排最前面', function () {
 
 test('預算：項目、總計、註記；沒資料整段不出現', function () {
   var html = r.renderBudget(fullTrip());
-  inOrder(html, ['高鐵來回', '早鳥 8 折', '約 NT$2,700', '總計', 'NT$11,000／人', '不含購物']);
+  inOrder(html, ['高鐵來回', '約 NT$2,700', '早鳥 8 折', '總計', 'NT$11,000／人', '不含購物']);
   assert.strictEqual(r.renderBudget({}), '');
   assert.strictEqual(r.renderBudget({ budget: { items: [], total: '100' } }), '');
 });

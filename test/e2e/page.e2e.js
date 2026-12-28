@@ -72,6 +72,13 @@ test('範例頁', { concurrency: 4 }, async function (t) {
         await page.setViewportSize({ width: width, height: 800 });
         var over = await page.evaluate(function () { return document.documentElement.scrollWidth - document.documentElement.clientWidth; });
         assert.strictEqual(over, 0, width + 'px 寬時多出 ' + over + 'px');
+        // 卡片會把超出的部分裁掉，整頁寬度看不出來，要拿不折行的字跟它所在的容器比
+        var cut = await page.evaluate(function () {
+          return Array.prototype.filter.call(document.querySelectorAll('main .nb, main .price, main .btn, main .badge'), function (e) {
+            return e.getBoundingClientRect().right > e.closest('li, .card, .info, .alt, section').getBoundingClientRect().right + 0.5;
+          }).map(function (e) { return e.textContent; });
+        });
+        assert.deepStrictEqual(cut, [], width + 'px 寬時有字被切掉');
       }
       var broken = await page.evaluate(function () {
         return Array.from(document.querySelectorAll('a[href^="#"]')).map(function (a) { return a.getAttribute('href'); })

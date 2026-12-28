@@ -16,7 +16,7 @@ test('抓得到簡體字，並給出對應的繁體', function () {
 
 test('日文漢字地名、台灣正常用詞、網址都不誤報', function () {
   assert.deepStrictEqual(found({
-    a: '国際通、港区、中華楼、会津、点心', b: '大巴黎地區搭地鐵', c: '風景區的酒店', d: 'https://example.com/这个/視頻',
+    a: '国際通、港区、中華楼、会津、点心', b: '大巴黎地區搭地鐵', c: '風景區的酒店，兩人均可入場', d: 'https://example.com/这个/視頻',
   }), []);
 });
 

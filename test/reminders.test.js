@@ -26,6 +26,18 @@ test('跨年往前推不會壞', function () {
   assert.strictEqual(out[0].deadline, '2025-12-26');
 });
 
+test('有寫 date 就從那天往前算：回程票的開賣日不是從出發日算', function () {
+  var out = computeReminders('2026-10-10', [{ item: '回程票', date: '2026-10-12', leadDays: 28, opens: true }]);
+  assert.deepStrictEqual(out, [{ item: '回程票', opens: true, deadline: '2026-09-14', before: 26 }]);
+});
+
+test('before 是出發前幾天，旅途中才要做的是負數', function () {
+  var out = computeReminders('2026-10-10', [
+    { item: '訂房', leadDays: 14 }, { item: '退房前確認', leadDays: 0 }, { item: '取票', date: '2026-10-12', leadDays: 0 },
+  ]);
+  assert.deepStrictEqual(out.map(function (r) { return r.before; }), [14, 0, -2]);
+});
+
 test('空清單回空陣列', function () {
   assert.deepStrictEqual(computeReminders('2026-10-10', []), []);
   assert.deepStrictEqual(computeReminders('2026-10-10', null), []);

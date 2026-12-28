@@ -31,10 +31,12 @@ function hasValue(data, at) {
   }, [data]).length > 0;
 }
 
-// 已訂與待選的票券是同一種格式，其中一邊示範過就算
+// 同一種格式用在兩個地方（已訂與待選的票券、行程點與回住處的交通），其中一邊示範過就算
+var TWINS = [['.candidates[]', '.booked[]'], ['.booked[]', '.candidates[]'], ['.stay.transport', '.slots[].transport']];
+
 function uncovered(data) {
   return leaves(schema.TRIP, '').filter(function (at) {
-    return !hasValue(data, at) && !hasValue(data, at.replace('.candidates[]', '.booked[]')) && !hasValue(data, at.replace('.booked[]', '.candidates[]'));
+    return !hasValue(data, at) && !TWINS.some(function (t) { return at.indexOf(t[0]) !== -1 && hasValue(data, at.replace(t[0], t[1])); });
   });
 }
 

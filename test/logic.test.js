@@ -52,13 +52,10 @@ test('parseTimeRanges：多時段與跨夜', function () {
   assert.deepStrictEqual(p.parseTimeRanges('全天開放'), []);
 });
 
-test('公休撞期是 ERROR：排週五去只開四六日的夜市', function () {
-  var out = v.validateTrip(baseTrip([{
-    date: '2026-11-06',
-    slots: [{ period: 'evening', name: '花園夜市', lat: 23.0119, lng: 120.2012,
-      closedDays: '只開週四、六、日' }],
-  }]));
-  assert.ok(out.errors.some(function (e) { return e.indexOf('花園夜市') !== -1 && e.indexOf('沒有營業') !== -1; }));
+test('公休撞期是 ERROR：排週四去只開一二五的夜市，訊息先叫人重查營業日', function () {
+  var trip = baseTrip([{ date: '2026-11-05', slots: [{ period: 'evening', name: '大東夜市', lat: 22.9826, lng: 120.2193, closedDays: '只開週一、二、五' }] }]);
+  trip.startDate = '2026-11-05';
+  assert.ok(has(v.validateTrip(trip).errors, /大東夜市.*沒有營業.*先重查營業日/));
 });
 
 test('餐廳公休撞期是 ERROR：週五排了週五休的店', function () {
@@ -133,6 +130,14 @@ test('「週一至週五營業、週六日休」排在週五不誤殺（舊版�
 test('公休寫在 openingHours 裡也抓得到', function () {
   var out = check([{ name: '小店', time: '10:00–11:00', openingHours: '09:00–17:00，週五公休' }]);
   assert.ok(has(out.errors, /小店.*週五公休/));
+});
+
+test('早餐店比第一站還晚開：給警告', function () {
+  var late = check([{ time: '09:00–10:00' }], { dining: [{ meal: '早餐', place: '晚開的店', hours: '10:30–20:00' }] });
+  assert.ok(has(late.warnings, /晚開的店.*10:30 才開，第一站 09:00/));
+  [['08:00–12:00', '09:00–10:00'], ['06:00–09:00、17:00–21:00', '09:00–10:00'], ['07:00–11:00', '05:30–06:30']].forEach(function (x) {
+    assert.ok(!has(check([{ time: x[1] }], { dining: [{ meal: '早餐', place: '店', hours: x[0] }] }).warnings, /才開/), x.join(' 對 '));
+  });
 });
 
 test('有國定假日例外的公休降成警告', function () {

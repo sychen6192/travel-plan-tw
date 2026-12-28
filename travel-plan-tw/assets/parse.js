@@ -23,6 +23,12 @@ function addDays(iso, n) {
   return isNaN(d) ? null : d.toISOString().slice(0, 10); // 天數大到超出日期範圍
 }
 
+// 從 a 到 b 幾天，b 比較早就是負數；日期壞掉回 null
+function daysBetween(a, b) {
+  var x = toUTC(a), y = toUTC(b);
+  return x && y ? Math.round((y - x) / 86400000) : null;
+}
+
 function weekdayIndex(iso) {
   var d = toUTC(iso);
   return d ? d.getUTCDay() : null;
@@ -102,6 +108,26 @@ function mealWindow(meal) {
   return hit ? [hit[1], hit[2]] : null;
 }
 
+// 晚上八點以後的下一件事寫 00:30，是隔天凌晨不是倒退
+function afterMidnight(range, before) {
+  return range && range[0] < 300 && before >= 1200 ? [range[0] + 1440, range[1] + 1440] : range;
+}
+
+// 一天裡每個行程點的時段，沒寫時間的是 null
+function dayRanges(slots) {
+  var last = 0;
+  return slots.map(function (s) {
+    var r = afterMidnight(parseRange(s.time), last);
+    if (r) last = r[0];
+    return r;
+  });
+}
+
+function mealRange(m) {
+  var win = mealWindow(m.meal);
+  return afterMidnight(parseRange(m.time), win ? win[0] : 0);
+}
+
 // —— 公休與營業日 ——
 
 var DAY = '[一二三四五六日天]';
@@ -130,7 +156,7 @@ function expandDays(token) {
   return out;
 }
 
-// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, narrow}。
+// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, narrow, partial}。
 // 逗號、句號、括號是硬切點；同一段裡出現新的星期組合、而前一組已經講完（後面接過時間或「休」）也切開，
 // 這樣「週一至週五 09:00–17:00 週六日休」才不會把平日一起算成公休。
 function parseClauses(str) {
@@ -146,7 +172,12 @@ function parseClauses(str) {
       cur = { days: null, ranges: [], closed: false, only: false, open: false, narrow: false, from: at };
       out.push(cur);
     }
-    function close(at) { if (cur) cur.narrow = NARROW.test(piece.slice(cur.from, at)); }
+    function close(at) {
+      if (!cur) return;
+      var said = piece.slice(cur.from, at);
+      cur.narrow = NARROW.test(said);
+      cur.partial = !cur.ranges.length && /\d:\d{2}/.test(said); // 「週五、六至 20:00」只講了一頭
+    }
     open(0);
     tokenRe.lastIndex = 0;
     while ((m = tokenRe.exec(piece))) {
@@ -179,7 +210,7 @@ function parseWeekdaySpec(str) {
     if (!c.days || c.narrow) return;
     if (c.closed) closed = closed.concat(c.days);
     else if (c.only) only = only.concat(c.days);
-    else if (c.ranges.length || c.open) listed = listed.concat(c.days);
+    else if (c.ranges.length || c.open || c.partial) listed = listed.concat(c.days);
   });
   if (closed.length) {
     var out = { closed: uniq(closed) };
@@ -193,21 +224,22 @@ function parseWeekdaySpec(str) {
   return listed.length && listed.length < 7 && !general ? { listed: listed } : null;
 }
 
-// 某個星期幾適用的營業時段。有指定那天的寫法就用它，否則用不分日子的；都沒有回 []
+// 某個星期幾適用的營業時段。有指定那天的寫法就用它，否則用不分日子的；都沒有、或那天另有規定但沒講完整，回 []
 function hoursOn(str, weekday) {
-  var specific = [], general = [];
+  var specific = [], general = [], partial = false;
   parseClauses(str).forEach(function (c) {
     if (c.closed) return; // 「14:00–17:00 休息」是中場休息，不是營業時間
     if (!c.days) general = general.concat(c.ranges);
-    else if (c.days.indexOf(weekday) !== -1) specific = specific.concat(c.ranges);
+    else if (c.days.indexOf(weekday) !== -1) { specific = specific.concat(c.ranges); partial = partial || c.partial; }
   });
-  return specific.length ? specific : general;
+  return specific.length ? specific : partial ? [] : general;
 }
 
 module.exports = {
   DAY_NAME: DAY_NAME,
   isISODate: isISODate,
   addDays: addDays,
+  daysBetween: daysBetween,
   weekdayIndex: weekdayIndex,
   normalize: normalize,
   parseTimeRanges: parseTimeRanges,
@@ -215,6 +247,8 @@ module.exports = {
   parseRange: parseRange,
   parseDurationMinutes: parseDurationMinutes,
   mealWindow: mealWindow,
+  dayRanges: dayRanges,
+  mealRange: mealRange,
   parseWeekdaySpec: parseWeekdaySpec,
   hoursOn: hoursOn,
 };

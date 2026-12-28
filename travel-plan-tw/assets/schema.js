@@ -6,13 +6,16 @@ var THEMES = ['tea', 'ocean', 'forest', 'sunset', 'night', 'blossom'];
 
 var LINK = { label: 's', url: 'u!' };
 
+// 怎麼移動：上一站到這站，或晚上回住的地方
+var LEG = { mode: 's', fare: 's', duration: 's', actionLink: LINK };
+
 var TICKET = { kind: 's', label: 's!', date: 'd', code: 's', time: 's', note: 's', actionLink: LINK };
 
 var SLOT = {
   period: 's!', name: 's!', time: 's', lat: 'n!', lng: 'n!',
   photo: 's', photoCredit: 's', rating: 'n', review: 's',
   openingHours: 's', closedDays: 's', ticketPrice: 's', officialUrl: 'u',
-  transport: { mode: 's', fare: 's', duration: 's', actionLink: LINK },
+  transport: LEG,
   seasonal: 's', needsBooking: 'b', leadDays: 'n',
 };
 
@@ -33,7 +36,7 @@ var TRIP = {
   disclaimer: 's!',
   dataSources: [{ name: 's!', scope: 's' }],
   tips: ['s'],
-  reminders: [{ item: 's!', leadDays: 'n!', opens: 'b' }],
+  reminders: [{ item: 's!', leadDays: 'n!', date: 'd', opens: 'b' }],
   days: [{
     date: 'd!', theme: 's', timezone: 's', tips: ['s'],
     alternatives: [{ label: 's!', summary: 's' }],
@@ -42,7 +45,7 @@ var TRIP = {
       meal: 's', place: 's!', time: 's', hours: 's', note: 's',
       dishes: [{ name: 's!', price: 's' }],
     }],
-    stay: { name: 's!', note: 's' },
+    stay: { name: 's!', note: 's', transport: LEG },
   }],
 };
 

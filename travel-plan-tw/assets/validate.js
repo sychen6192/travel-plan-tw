@@ -25,11 +25,11 @@ function clock(min) {
 
 function hasCoord(s) { return typeof s.lat === 'number' && typeof s.lng === 'number'; }
 
-// 走過每個行程點：fn(slot, 位置標示, day, 日索引)
+// 走過每個行程點：fn(slot, 位置標示, day, 當天第幾個)
 function eachSlot(t, fn) {
   (t.days || []).forEach(function (day, di) {
     (day.slots || []).forEach(function (s, si) {
-      fn(s, 'days[' + di + '].slots[' + si + ']「' + (s.name || '') + '」', day, di);
+      fn(s, 'days[' + di + '].slots[' + si + ']「' + (s.name || '') + '」', day, si);
     });
   });
 }
@@ -59,7 +59,7 @@ function checkTrip(t, out, opts) {
     if (d.timezone && !ics.isTimezone(d.timezone)) badZone('days[' + i + '].timezone', d.timezone);
     var prev = i && days[i - 1].date;
     if (!prev || !d.date) return;
-    var gap = (Date.parse(d.date) - Date.parse(prev)) / 86400000;
+    var gap = parse.daysBetween(prev, d.date);
     if (gap <= 0) out.errors.push('days[' + i + '].date（' + d.date + '）沒有比前一天（' + prev + '）晚');
     else if (gap > 1) out.warnings.push('days[' + i + ']（' + d.date + '）和前一天之間少了 ' + (gap - 1) + ' 天，漏了嗎？');
   });
@@ -108,7 +108,7 @@ function checkClosed(out, at, date, texts) {
     if (!c) return false;
     var soft = spec.listed || spec.holidayException;
     out[soft ? 'warnings' : 'errors'].push(at + ' 排在 ' + date + '，但資料寫「' + text + '」（當天' + c + '）'
-      + (spec.holidayException ? '；若那天是國定假日可忽略' : soft ? '；確認當天有沒有開' : '。換一天，或換一個點'));
+      + (spec.holidayException ? '；若那天是國定假日可忽略' : soft ? '；確認當天有沒有開' : '。先重查營業日，資料可能過期了；真的沒開就換一天或換一個點'));
     return true;
   });
 }
@@ -139,19 +139,17 @@ var PERIOD = { morning: [0, 780], noon: [630, 1110], evening: [960, 1800] };
 var MAX_KMH = { walking: 6, bicycling: 25, driving: 110, transit: 320 };
 
 function checkTimeline(t, out) {
-  var prev, day0;
-  eachSlot(t, function (s, at, day) {
-    if (day !== day0) { prev = null; day0 = day; }
+  var prev, ranges;
+  eachSlot(t, function (s, at, day, si) {
+    if (!si) { prev = null; ranges = parse.dayRanges(day.slots); }
     if (s.period && !PERIOD[s.period]) out.errors.push(at + ' period 要寫 morning、noon 或 evening，現在是「' + s.period + '」');
     if (day.date) {
       checkClosed(out, at, day.date, [s.closedDays, s.openingHours]);
       checkOpen(out, at, day.date, s.time, s.openingHours);
     }
 
-    var range = parse.parseRange(s.time), tr = s.transport || {};
+    var range = ranges[si], tr = s.transport || {};
     if (range) {
-      // 逛到半夜的下一站寫 00:30，是隔天凌晨不是倒退
-      if (prev && prev.range && range[0] < 300 && prev.range[0] >= 1200) range = [range[0] + 1440, range[1] + 1440];
       var span = PERIOD[s.period];
       if (span && (range[0] < span[0] || range[0] >= span[1])) out.warnings.push(at + ' period 寫 ' + s.period + '，時間卻是 ' + s.time);
       if (prev && prev.range) {
@@ -182,6 +180,7 @@ function checkTimeline(t, out) {
 function checkDining(t, out) {
   (t.days || []).forEach(function (day, di) {
     if (!day.date) return;
+    var starts = parse.dayRanges(day.slots || []).filter(Boolean), first = starts.length ? starts[0][0] : null;
     (day.dining || []).forEach(function (m, mi) {
       var at = 'days[' + di + '].dining[' + mi + ']「' + (m.place || '') + '」';
       checkClosed(out, at, day.date, [m.hours]);
@@ -189,6 +188,9 @@ function checkDining(t, out) {
       var win = parse.mealWindow(m.meal), open = parse.hoursOn(m.hours, parse.weekdayIndex(day.date));
       if (win && open.length && !open.some(function (o) { return overlap(win, o); })) {
         out.warnings.push(at + ' 寫' + m.meal + '，但營業時間是 ' + m.hours);
+      } else if (win && win[1] <= 660 && first > 360 && open.length && !open.some(function (o) { return o[0] < first; })) {
+        // 沒寫時間的早餐會排在第一站前面（render.js 的 mergeMeals），店要比第一站早開才吃得到
+        out.warnings.push(at + ' 寫早餐，但 ' + clock(open[0][0]) + ' 才開，第一站 ' + clock(first) + ' 就開始了');
       }
     });
   });
@@ -256,12 +258,29 @@ function mentions(items, name) {
   return false;
 }
 
+// 高鐵、台鐵在搭車日的 28 天前開放訂票，但每週五會一次開放到四週後的週日，所以週六、週日的票早一兩天就開賣
+function checkRailOpening(r, at, t, out) {
+  if (!r.opens || !/高鐵|台鐵|臺鐵/.test(r.item || '')) return;
+  if (!r.date && /回程|返程/.test(r.item) && !/去程|來回/.test(r.item) && t.days.length > 1) {
+    out.warnings.push(at + ' 是回程票，補上 date（搭車那天），開賣日才不會從出發日算');
+    return;
+  }
+  var ride = r.date || t.startDate, w = parse.weekdayIndex(ride), days = { 6: 29, 0: 30 }[w] || 28;
+  if (w === null || r.leadDays === days) return;
+  out.warnings.push(at + ' 搭車日 ' + ride + '（' + parse.DAY_NAME[w] + '）的票在 ' + parse.addDays(ride, -days)
+    + (days > 28 ? '（週五）就跟週末一起開放' : ' 開放') + '，leadDays 要寫 ' + days + '；連假另有公告就照公告');
+}
+
 function checkTodos(t, out, opts) {
-  var items = t.reminders || [];
+  var items = t.reminders || [], days = t.days || [];
   items.forEach(function (r, i) {
+    var at = 'reminders[' + i + ']「' + (r.item || '') + '」';
     if (r.leadDays !== undefined && !(r.leadDays >= 0 && r.leadDays <= 730 && r.leadDays % 1 === 0)) {
       out.errors.push('reminders[' + i + '].leadDays 要是 0 到 730 的整數，現在是 ' + r.leadDays);
     }
+    if (r.date && days.length && (r.date < parse.addDays(days[0].date, -1) || r.date > parse.addDays(days[days.length - 1].date, 1))) {
+      out.warnings.push(at + ' date 寫 ' + r.date + '，不在行程期間。date 是用到那張票的日子，不是要處理的日子');
+    } else if (days.length) checkRailOpening(r, at, t, out);
   });
   if (opts.today && t.startDate >= opts.today) computeReminders(t.startDate, items).forEach(function (r) {
     if (!r.opens && r.deadline < opts.today) {

@@ -4,7 +4,7 @@ name: demo
 on:
   push:
     branches: [main]
-    paths: ["samples/**", "docs/site/**", ".github/workflows/pages.yml"]
+    paths: ["samples/**", "docs/site/**", "docs/images/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v6
       - run: |
           mkdir -p _site
-          cp docs/site/* samples/*.html .claude-plugin/icon.png _site/
+          cp docs/site/* docs/images/* samples/*.html .claude-plugin/icon.png _site/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

@@ -35,7 +35,7 @@ function buildHTML(template, trip, script, theme) {
     // < 跳脫讓 JSON 內的 </script> 或任何 HTML 都無法逃出 script 區塊
     TRIP_JSON: JSON.stringify(trip, null, 1).replace(/</g, '\\u003c'),
     // 整行註解不必跟著每一頁出貨
-    SCRIPT: String(script).replace(/^[ \t]*\/\/.*\n/gm, ''),
+    SCRIPT: String(script).replace(/^[ \t]*\/\/.*\r?\n/gm, ''),
   };
   fill.ICONS = icons.sprite(fill.BODY);
   return template.replace(/\{\{([A-Z_]+)\}\}/g, function (all, key) { return fill[key] === undefined ? all : fill[key]; });
@@ -59,6 +59,14 @@ module.exports = {
   fileName: fileName,
   THEMES: THEMES,
 };
+
+function save(file, text) {
+  try { fs.writeFileSync(file, text); } catch (e) {
+    console.error('✗ 寫不進 ' + path.resolve(file) + '：' + (e.code === 'ENOENT' ? '資料夾不存在' : e.message));
+    return false;
+  }
+  return true;
+}
 
 function main(argv) {
   var usage = '用法：node build.js <trip.json 或舊的 HTML> [-o 輸出.html] [--theme ' + THEMES.join('|') + '] [--ics] [--force]\n'
@@ -89,12 +97,13 @@ function main(argv) {
 
   out = out || fileName(trip && trip.title) + '.html';
   var html = buildPage(trip, theme);
-  fs.writeFileSync(out, html);
+  if (!save(out, html)) return 1;
   console.log('✓ 已輸出 ' + path.resolve(out) + '（' + Math.round(Buffer.byteLength(html) / 1024) + ' KB，主題 ' + resolveTheme(trip, theme) + '）');
   if (ics) {
     var text = buildICS(schema.checkShape(trip).clean), file = out.replace(/\.html?$/i, '') + '.ics';
-    if (text) { fs.writeFileSync(file, text); console.log('✓ 已輸出 ' + path.resolve(file)); }
-    else console.log('  沒有任何帶時間的項目，不輸出 .ics');
+    if (!text) console.log('  沒有任何帶時間的項目，不輸出 .ics');
+    else if (save(file, text)) console.log('✓ 已輸出 ' + path.resolve(file));
+    else return 1;
   }
   if (checked.warnings.length) console.log('  上面 ' + checked.warnings.length + ' 條 WARNING 逐條看過：該修的修，確認沒問題的可以留著');
   return 0;

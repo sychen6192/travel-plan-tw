@@ -118,6 +118,16 @@ test('有寫時間的餐廳也進行事曆，沒寫時間的不進', function ()
   assert.match(es[1], /DTSTART:20261106T103000Z/);
 });
 
+test('逛到半夜的行程與宵夜寫 00:30，事件排在隔天凌晨', function () {
+  var t = trip();
+  t.days[0].slots = [{ name: '酒吧', time: '21:00–23:30' }, { name: '夜景', time: '00:30–01:30' }];
+  t.days[0].dining = [{ meal: '宵夜', place: '鹽水雞', time: '00:10' }];
+  t.timezone = 'Asia/Taipei';
+  var text = ics.buildICS(t);
+  assert.match(text, /DTSTART:20261106T163000Z\r\nDTEND:20261106T173000Z\r\nSUMMARY:夜景/); // 台灣 11/7 00:30
+  assert.match(text, /DTSTART:20261106T161000Z\r\nDTEND:20261106T171000Z\r\nSUMMARY:宵夜：鹽水雞/);
+});
+
 test('國內已訂的車票是有時間的事件，提前兩小時提醒', function () {
   var t = trip();
   t.transport = { booked: [{ kind: 'hsr', label: '去程 台北 → 台南', code: '0823 班次', date: '2026-11-06', time: '09:01–10:45' }],

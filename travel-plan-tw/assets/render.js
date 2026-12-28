@@ -20,6 +20,14 @@ function esc(s) {
     .replace(/'/g, '&#39;');
 }
 
+// 金額、時段、時長折在中間很難讀（「NT$2,270–」換行「2,500」），整段包起來不折行。只包得到短字串，窄螢幕也不會撐破
+var CURRENCY = '(?:NT\\$|[¥$€£₩฿])', NUMBER = '\\d[\\d,.:]*', DASH = ' ?[–~～-] ?';
+var UNIT = new RegExp('(?:約 ?)?(?:'
+  + CURRENCY + ' ?' + NUMBER + '(?:' + DASH + CURRENCY + '?' + NUMBER + ')?(?: ?起)?(?:／[人晚床天次位])?'
+  + '|' + NUMBER + '(?:' + DASH + NUMBER + '){1,2}(?: ?(?:小時|分鐘|公里|公尺|天))?'
+  + '|\\d+ ?(?:小時|分鐘)(?: ?\\d+ ?分鐘?)?)', 'g');
+function prose(s) { return esc(s).replace(UNIT, '<span class="nb">$&</span>'); }
+
 // 只放行 http(s) 連結，其他（javascript: 等）一律丟棄
 function safeUrl(u) {
   return /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
@@ -31,7 +39,7 @@ function el(tag, cls, html) {
   return html ? '<' + tag + (cls ? ' class="' + cls + '"' : '') + '>' + html + '</' + tag + '>' : '';
 }
 
-function text(tag, cls, s) { return el(tag, cls, s ? esc(s) : ''); }
+function text(tag, cls, s) { return el(tag, cls, s ? prose(s) : ''); }
 
 // 對外連結一律開新分頁：頁面可能是從 LINE 或檔案 App 打開的，跳走就回不來
 function link(cls, url, label, ico) {
@@ -127,13 +135,18 @@ function renderOverview(trip) {
 
 // —— 出發前待辦 ——
 
+// before 是出發前幾天；旅途中才要做的事（負數）寫成第幾天
+function beforeLabel(before) {
+  return before > 0 ? '出發前 ' + before + ' 天' : before === 0 ? '出發當天' : before < 0 ? 'Day ' + (1 - before) : '';
+}
+
 function renderChecklist(trip) {
   var rows = computeReminders(trip.startDate, trip.reminders).map(function (r, i) {
     return checkbox('todo', i, r.item,
       '<span class="todo__due">' + esc(dateLabel(r.deadline)) + (r.opens ? '開放' : '前') + '</span>'
       + '<span class="tick__text">' + esc(r.item) + '</span>'
       + '<span class="todo__left" data-due="' + r.deadline + '"' + (r.opens ? ' data-opens' : '') + '>'
-      + (r.leadDays ? '出發前 ' + r.leadDays + ' 天' : '出發當天') + '</span>');
+      + beforeLabel(r.before) + '</span>');
   }).join('');
   return section('todo', '出發前待辦', el('ul', 'ticks', rows));
 }
@@ -250,25 +263,27 @@ function legIcon(mode) {
   return { walking: 'walk', driving: 'car', bicycling: 'bike', transit: 'train' }[map.travelModeOf(s)] || 'route';
 }
 
-// 站與站之間怎麼走。第一站沒有上一站，只在有寫交通方式時出現（從車站或飯店過來）
-function legHTML(s, prev) {
+// 怎麼移動到這裡。第一站和住宿沒有 prev，只在有寫交通方式時出現。
+// 交通是從上一個行程點算的，中間夾了用餐（ate）就要寫明從哪裡出發，不然讀起來像從餐廳過去
+function legHTML(s, prev, ate) {
   var t = s.transport || {};
   var how = [t.mode, t.duration, t.fare].filter(Boolean).join('・');
+  var from = ate && prev ? '從' + prev.name + '過去' : '';
   var route = prev && hasCoord(s)
     ? link('leg__go', map.buildDirLink(prev.lat, prev.lng, s.lat, s.lng, t.mode), '看路線') : '';
   if (!how && !route) return '';
   return '<li class="leg' + (map.travelModeOf(t.mode) === 'walking' ? ' leg--walk' : '') + '">' + icon(legIcon(t.mode))
-    + '<p>' + esc(how || '前往下一站') + route + actionLink(t.actionLink) + '</p></li>';
+    + '<p>' + prose([from, how].filter(Boolean).join('：') || '前往下一站') + route + actionLink(t.actionLink) + '</p></li>';
 }
 
 // n 是全程編號，跟地圖上的圖釘同一個號碼；key 是打卡記憶用的鍵
-function stopHTML(s, id, n, key, query) {
-  var range = parse.parseRange(s.time);
+function stopHTML(s, id, n, key, query, range) {
   var facts = [['clock', s.openingHours], ['closed', s.closedDays], ['ticket', s.ticketPrice], ['season', s.seasonal]]
     .filter(function (f) { return f[1]; })
-    .map(function (f) { return '<li>' + icon(f[0]) + '<span>' + esc(f[1]) + '</span></li>'; }).join('');
-  var links = (hasCoord(s) ? link('btn btn--line', map.buildNavLink(s.lat, s.lng, s.name), '導航', 'nav')
-      + map.buildMapAppLinks(s.lat, s.lng, s.name || '', query).map(function (l) { return link('btn btn--line', l.url, l.label, 'pin'); }).join('') : '')
+    .map(function (f) { return '<li>' + icon(f[0]) + '<span>' + prose(f[1]) + '</span></li>'; }).join('');
+  var maps = hasCoord(s) ? map.buildMapAppLinks(s.lat, s.lng, s.name || '', query) : [];
+  var links = (hasCoord(s) ? link('btn btn--line', map.buildNavLink(s.lat, s.lng, s.name), '導航', 'nav') : '')
+    + maps.map(function (l) { return link('btn btn--line', l.url, maps.length > 1 ? l.label : '地圖', 'pin'); }).join('')
     + link('btn btn--line', s.officialUrl, '官網', 'web');
   return '<li class="stop" id="' + id + '"' + (range ? ' data-start="' + range[0] + '" data-end="' + range[1] + '"' : '') + '>'
     + '<b class="stop__no">' + (n || '') + '</b><article class="card">'
@@ -298,7 +313,7 @@ function mealHTML(m) {
 }
 
 function stayHTML(s) {
-  return s ? '<li class="side side--stay">' + el('span', 'side__ico', icon('bed')) + '<div class="card card--side"><p class="side__kind">今晚住</p><h4>'
+  return s ? legHTML(s) + '<li class="side side--stay">' + el('span', 'side__ico', icon('bed')) + '<div class="card card--side"><p class="side__kind">今晚住</p><h4>'
     + esc(s.name || '') + '</h4>' + text('p', 'side__note', s.note) + '</div></li>' : '';
 }
 
@@ -313,8 +328,8 @@ function mergeMeals(slots, meals) {
     return { at: at, slot: s };
   });
   var queue = meals.map(function (m) {
-    var start = parse.parseStart(m.time), win = parse.mealWindow(m.meal);
-    return { at: start !== null ? start : win ? win[0] + 60 : Infinity, meal: m };
+    var range = parse.mealRange(m), win = parse.mealWindow(m.meal);
+    return { at: range ? range[0] : win ? win[0] + 60 : Infinity, meal: m };
   }).sort(function (a, b) { return a.at === b.at ? 0 : a.at < b.at ? -1 : 1; });
   var out = [];
   stops.forEach(function (x) {
@@ -340,17 +355,18 @@ function renderDay(trip, index) {
     return (slots[si].name || '') + (seen > 1 ? '#' + seen : '');
   }
 
-  var tips = (day.tips || []).map(function (t) { return '<li>' + icon('tip') + '<span>' + esc(t) + '</span></li>'; }).join('');
+  var tips = (day.tips || []).map(function (t) { return '<li>' + icon('tip') + '<span>' + prose(t) + '</span></li>'; }).join('');
   var alts = (day.alternatives || []).map(function (a) {
     return '<div class="alt">' + text('p', 'alt__label', a.label) + text('p', 'alt__summary', a.summary) + '</div>';
   }).join('');
 
-  var prev = null;
+  var prev = null, ate = false, ranges = parse.dayRanges(slots);
   var line = mergeMeals(slots, day.dining || []).map(function (x) {
-    if (x.meal) return mealHTML(x.meal);
+    if (x.meal) { ate = true; return mealHTML(x.meal); }
     var si = slots.indexOf(x.slot), p = pointOf(si);
-    var html = legHTML(x.slot, prev) + stopHTML(x.slot, stopId(index + 1, si), p && p.n, keyOf(si), p && p.query);
+    var html = legHTML(x.slot, prev, ate) + stopHTML(x.slot, stopId(index + 1, si), p && p.n, keyOf(si), p && p.query, ranges[si]);
     if (p) prev = p;
+    ate = false;
     return html;
   }).join('') + stayHTML(day.stay);
 
@@ -362,7 +378,7 @@ function renderDay(trip, index) {
     + text('p', 'day__theme', day.theme)
     + link('day__route', route, '整天路線', 'route') + '</div>'
     + el('ul', 'day__tips', tips)
-    + (alts ? '<div class="alts"><p class="alts__title">當日二選一</p>' + alts + '</div>' : '')
+    + (alts ? '<div class="alts"><p class="alts__title">也可以這樣排</p>' + alts + '</div>' : '')
     + el('ol', 'line', line) + '</section>';
 }
 
@@ -415,7 +431,7 @@ function renderHotels(trip) {
 function renderBudget(trip) {
   var b = trip.budget || {};
   var rows = (b.items || []).map(function (x) {
-    return '<li><span class="budget__label">' + esc(x.label || '') + text('small', '', x.note) + '</span>' + text('span', 'price', x.amount) + '</li>';
+    return '<li><span class="budget__label">' + esc(x.label || '') + '</span>' + text('span', 'price', x.amount) + text('small', '', x.note) + '</li>';
   }).join('');
   if (!rows) return '';
   return section('budget', '預算試算', '<ul class="budget">' + rows

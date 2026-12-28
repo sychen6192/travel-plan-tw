@@ -124,6 +124,27 @@ test('hoursOn：平日假日營業時間不同時，用當天那一組', functio
   assert.deepStrictEqual(p.hoursOn('週三至週日 11:00–20:00', 1), [], '沒列到的那天不亂猜');
 });
 
+test('只講一頭的延長時間（週五、六至 20:00）拼不出時段，那天就不判斷，其他天照常', function () {
+  ['10:00–18:00（週五、六延長至 20:00）', '10:00–18:00，週五、六至 20:00', '11:00–21:00（週五六 10:30 起）'].forEach(function (str) {
+    assert.deepStrictEqual(p.hoursOn(str, 5), [], str);
+    assert.strictEqual(p.hoursOn(str, 3).length, 1, str);
+    assert.strictEqual(p.parseWeekdaySpec(str), null, str);
+  });
+  assert.deepStrictEqual(p.parseWeekdaySpec('平日 09:00–17:00，週六至 20:00'), { listed: [1, 2, 3, 4, 5, 6] });
+});
+
+test('dayRanges：逛到半夜的下一站寫 00:30 是隔天凌晨；清晨的第一站不受影響', function () {
+  function ranges(times) { return p.dayRanges(times.map(function (t) { return { time: t }; })); }
+  assert.deepStrictEqual(ranges(['20:30–22:00', '', '00:30–01:30', '02:00–02:30']), [[1230, 1320], null, [1470, 1530], [1560, 1590]]);
+  assert.deepStrictEqual(ranges(['04:30–06:00', '09:00–10:00']), [[270, 360], [540, 600]]);
+});
+
+test('mealRange：宵夜寫 00:30 是隔天凌晨，早餐寫 04:30 是當天', function () {
+  assert.deepStrictEqual(p.mealRange({ meal: '宵夜', time: '00:30–01:30' }), [1470, 1530]);
+  assert.deepStrictEqual(p.mealRange({ meal: '早餐', time: '04:30–05:00' }), [270, 300]);
+  assert.strictEqual(p.mealRange({ meal: '宵夜' }), null);
+});
+
 test('parseDurationMinutes：取下限，看不懂回 null', function () {
   var cases = {
     '約 10 分鐘': 10, '40–50 分鐘': 40, '約 90 分鐘': 90, '約 1 小時 20 分': 80,

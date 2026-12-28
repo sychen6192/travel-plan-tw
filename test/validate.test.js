@@ -4,6 +4,7 @@ var fs = require('fs');
 var path = require('path');
 var v = require('../travel-plan-tw/assets/validate.js');
 var b = require('../travel-plan-tw/assets/build.js');
+var p = require('../travel-plan-tw/assets/parse.js');
 
 var ASSETS = path.join(__dirname, '..', 'travel-plan-tw', 'assets');
 var template = fs.readFileSync(path.join(ASSETS, 'template.html'), 'utf8');
@@ -125,6 +126,33 @@ test('出發日與待辦截止日過了會提醒；沒給 today 就不判', func
   var late = patched(function () {}, { today: '2026-10-01' });
   assert.ok(has(late.warnings, /高鐵早鳥票.*2026-09-12.*已經過了/));
   assert.ok(!has(patched(function () {}).warnings, /已經過了/));
+});
+
+// 高鐵、台鐵 28 天前開放，週五一次開放到四週後的週日
+test('鐵路開賣日：週六是 29 天前、週日是 30 天前，寫錯會提醒', function () {
+  function rail(start, reminder, days) {
+    return patched(function (t) {
+      t.startDate = start;
+      t.days = [0, 1, 2].slice(0, days || 3).map(function (i) { return Object.assign({}, t.days[i], { date: p.addDays(start, i) }); });
+      t.reminders = [reminder];
+    }).warnings.filter(function (w) { return /leadDays 要寫|補上 date/.test(w); });
+  }
+  var ticket = function (more) { return Object.assign({ item: '高鐵早鳥票', leadDays: 28, opens: true }, more); };
+  // 2027-03-12 是週五
+  assert.deepStrictEqual(rail('2027-03-12', ticket()), []);
+  assert.match(rail('2027-03-13', ticket())[0], /2027-03-13（週六）.*2027-02-12（週五）.*要寫 29/);
+  assert.match(rail('2027-03-12', ticket({ item: '台鐵回程票', date: '2027-03-14' }))[0], /2027-03-14（週日）.*2027-02-12（週五）.*要寫 30/);
+  assert.deepStrictEqual(rail('2027-03-12', ticket({ item: '台鐵回程票', date: '2027-03-14', leadDays: 30 })), []);
+  assert.match(rail('2027-03-15', ticket({ leadDays: 30 }))[0], /2027-02-15 開放，leadDays 要寫 28/);
+  assert.match(rail('2027-03-12', ticket({ item: '高鐵回程票' }))[0], /補上 date/);
+  assert.deepStrictEqual(rail('2027-03-12', ticket({ item: '高鐵 3/12 去程、3/14 回程' })), [], '來回寫在同一條');
+  assert.deepStrictEqual(rail('2027-03-13', { item: '高鐵早鳥最後購買日', leadDays: 5 }), [], '不是開放日就不管');
+  assert.deepStrictEqual(rail('2027-03-13', { item: '預約奇美博物館', leadDays: 14, opens: true }), [], '不是鐵路就不管');
+});
+
+test('待辦的 date 是用到票的日子，寫成處理的日子會提醒', function () {
+  var out = patched(function (t) { t.reminders[0].date = p.addDays(t.startDate, -28); });
+  assert.ok(has(out.warnings, /reminders\[0\].*不在行程期間/));
 });
 
 test('leadDays 不能是負數或小數', function () {

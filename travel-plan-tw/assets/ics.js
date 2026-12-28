@@ -118,8 +118,9 @@ function buildICS(trip) {
   (trip.days || []).forEach(function (day) {
     if (!parse.isISODate(day.date)) return;
     var tz = timezoneOf(trip, day);
-    (day.slots || []).forEach(function (s) {
-      var range = parse.parseRange(s.time);
+    var ranges = parse.dayRanges(day.slots || []);
+    (day.slots || []).forEach(function (s, i) {
+      var range = ranges[i];
       if (!range || !s.name) return;
       var hasCoord = typeof s.lat === 'number' && typeof s.lng === 'number';
       var tr = s.transport || {};
@@ -133,7 +134,7 @@ function buildICS(trip) {
       add('slot', s.name, s.name || '', timed(day.date, range, tz), more);
     });
     (day.dining || []).forEach(function (m) {
-      var range = parse.parseRange(m.time);
+      var range = parse.mealRange(m);
       if (!range || !m.place) return;
       add('meal', m.place, (m.meal ? m.meal + '：' : '') + m.place, timed(day.date, range, tz),
         describe([m.note, localTime(m.time, tz)]).concat('LOCATION:' + icsEscape(map.placeQuery(trip, m.place) || m.place || '')));

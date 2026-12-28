@@ -39,7 +39,7 @@ module.exports = function fullTrip() {
     budget: { items: [{ label: '高鐵來回', amount: '約 NT$2,700', note: '早鳥 8 折' }], total: '約 NT$11,000／人', note: '兩人同行、不含購物' },
     tips: ['牛肉湯熱門店早上六點就開始排'],
     reminders: [
-      { item: '高鐵早鳥票', leadDays: 28, opens: true },
+      { item: '高鐵早鳥票', date: '2026-10-10', leadDays: 29, opens: true },
       { item: '預約赤崁樓夜間導覽', leadDays: 7 },
     ],
     dataSources: [{ name: '某地圖 skill', scope: '路線規劃' }],
@@ -48,7 +48,10 @@ module.exports = function fullTrip() {
       theme: '古蹟與小吃',
       timezone: 'Asia/Taipei',
       tips: ['下午最熱，室內行程排中段'],
-      stay: { name: '友愛旅館', note: '15:00 後入住' },
+      stay: {
+        name: '友愛旅館', note: '15:00 後入住',
+        transport: { mode: '公車 0 左', duration: '約 20 分鐘', fare: 'NT$18', actionLink: { url: 'https://example.com/bus', label: '末班車' } },
+      },
       alternatives: [
         { label: '方案 A 奇美博物館', summary: '需預約' },
         { label: '方案 B 安平老街', summary: '免門票' },
@@ -63,9 +66,9 @@ module.exports = function fullTrip() {
         needsBooking: true, leadDays: 7,
       }, {
         period: 'noon', name: '林百貨', time: '14:00–15:30', lat: 22.992, lng: 120.1993, openingHours: '11:00–21:00',
-        transport: { mode: '公車 3 路', duration: '約 12 分鐘', fare: 'NT$18' },
+        transport: { mode: '公車 103 路', duration: '約 12 分鐘', fare: 'NT$18' },
       }, {
-        period: 'evening', name: '花園夜市', time: '18:30–21:00', lat: 23.0117, lng: 120.2006, closedDays: '只開週四、六、日',
+        period: 'evening', name: '花園夜市', time: '18:30–21:00', lat: 23.0117, lng: 120.2006, closedDays: '只開週四、五、六、日',
         transport: { mode: '計程車', duration: '約 10 分鐘', fare: '約 NT$150' },
       }],
       dining: [
