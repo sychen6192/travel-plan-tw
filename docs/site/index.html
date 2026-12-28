@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>travel-plan-tw：說一句話，拿到整份行程頁</title>
+<meta name="description" content="Claude 的旅遊行程 skill。查好營業時間和交通，產出手機好讀、離線也看得到的單檔網頁。">
+<meta property="og:title" content="說一句「幫我排台南三天兩夜」，拿到整份行程頁">
+<meta property="og:description" content="Claude 的旅遊行程 skill。手機好讀、離線也看得到的單檔網頁。">
+<meta property="og:image" content="https://sychen6192.github.io/travel-plan-tw/hero.png">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --ink: #12303b; --soft: #47636f; --line: #c9dbe2; --bg: #e2eef3; --card: #fff; --brand: #0a4c63; --d1: #b8400f; --d2: #0f6e66; --d3: #6d3fc0; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 17px/1.75 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  .in { max-width: 1040px; margin-inline: auto; padding-inline: 20px; }
+  h1 { font-size: clamp(2rem, 7vw, 3.6rem); line-height: 1.22; font-weight: 900; }
+  h1 span { display: inline-block; }
+  h2 { font-size: 1.5rem; line-height: 1.4; font-weight: 900; margin-bottom: 20px; }
+  p { max-width: 42em; }
+  a { color: var(--brand); }
+  img { display: block; max-width: 100%; height: auto; }
+  header { padding-top: 64px; }
+  .lead { margin: 18px 0 28px; font-size: 1.15rem; color: var(--soft); }
+  .btns { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; min-height: 48px; padding: 8px 22px; border: 2px solid var(--brand); border-radius: 999px; font-weight: 700; text-decoration: none; }
+  .btn--main { background: var(--brand); color: #fff; }
+  .shot { margin: 36px -20px 0; }
+  section { padding-top: 56px; }
+  .steps { list-style: none; padding: 0; }
+  .steps li { position: relative; padding: 0 0 28px 60px; }
+  .steps li:not(:last-child)::before { content: ""; position: absolute; left: 17px; top: 20px; bottom: -10px; width: 5px; background: var(--c); }
+  .steps b { display: block; font-size: 1.15rem; }
+  .steps i { position: absolute; left: 0; top: -3px; width: 39px; height: 39px; border-radius: 50%; background: var(--c); color: #fff; font-size: 1.05rem; font-weight: 900; font-style: normal; text-align: center; line-height: 39px; }
+  .demos { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .demo { display: block; overflow: hidden; background: var(--card); border: 1px solid var(--line); border-radius: 16px; color: inherit; text-decoration: none; }
+  .demo:hover, .demo:focus-visible { border-color: var(--brand); }
+  .demo div { padding: 16px 20px 20px; }
+  .demo b { display: block; font-size: 1.2rem; }
+  .demo span { color: var(--soft); }
+  pre { margin-bottom: 18px; padding: 18px 20px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .95rem; line-height: 1.7; background: #0f2c37; color: #e8f4f8; border-radius: 12px; }
+  footer { margin-top: 64px; padding-block: 24px 40px; border-top: 1px solid var(--line); color: var(--soft); font-size: .95rem; }
+</style>
+</head>
+<body>
+<header class="in">
+  <h1><span>說一句「幫我排</span><span>台南三天兩夜」，</span><span>拿到整份行程頁</span></h1>
+  <p class="lead">給 Claude 用的旅遊行程 skill。查好營業時間、公休日和交通，做成一個網頁檔，傳給同行的人、存在手機，沒有網路也打得開。</p>
+  <p class="btns"><a class="btn btn--main" href="#install">安裝</a><a class="btn" href="tainan-3d2n.html">看台南範例</a></p>
+  <p class="shot"><img src="hero.png" width="1720" height="946" alt="台南行程頁在桌機與手機上的樣子：左邊是每日時間軸，右邊是路線圖"></p>
+</header>
+<main class="in">
+  <section>
+    <h2>怎麼用</h2>
+    <ol class="steps">
+      <li style="--c: var(--d1)"><i>1</i><b>跟 Claude 說想去哪</b>說得越清楚越好：哪天出發、幾個人、有沒有長輩小孩、哪些票已經訂了。</li>
+      <li style="--c: var(--d2)"><i>2</i><b>看過逐日計畫再點頭</b>它會先查證、排好順序，用文字給你看。哪裡不喜歡，直接說。</li>
+      <li style="--c: var(--d3)"><i>3</i><b>拿到網頁檔和行事曆檔</b>輸出前會先檢查有沒有撞到公休、交通來不來得及。之後要改，把檔案丟回去說哪裡要改。</li>
+    </ol>
+  </section>
+  <section>
+    <h2>兩份完整的範例</h2>
+    <div class="demos">
+      <a class="demo" href="tainan-3d2n.html"><img src="tainan.png" width="880" height="560" alt=""><div><b>台南 3 天 2 夜</b><span>高鐵、老城散步、夜市開市日</span></div></a>
+      <a class="demo" href="okinawa-4d3n.html"><img src="okinawa.png" width="880" height="560" alt=""><div><b>沖繩 4 天 3 夜</b><span>自駕、入境準備、日圓換算</span></div></a>
+    </div>
+  </section>
+  <section id="install">
+    <h2>安裝</h2>
+    <pre><code>/plugin marketplace add sychen6192/travel-plan-tw
+/plugin install travel-plan-tw@travel-plan-tw</code></pre>
+    <p>這是 Claude Code 的裝法，需要 Node.js 18 以上。用 Claude 網頁版的人，照<a href="https://github.com/sychen6192/travel-plan-tw/blob/main/INSTALL.md">安裝指南</a>上傳一個檔案就好。</p>
+  </section>
+</main>
+<footer class="in">MIT 授權，原始碼在 <a href="https://github.com/sychen6192/travel-plan-tw">GitHub</a>。行程內容由 AI 整理，出發前請以官方公告為準。</footer>
+</body>
+</html>

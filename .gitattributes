@@ -1,0 +1,3 @@
+# Windows 的 git 預設會把換行改成 CRLF，範例和測試的比對就會失敗
+* text=auto eol=lf
+*.png binary

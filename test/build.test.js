@@ -3,71 +3,86 @@ var assert = require('node:assert');
 var fs = require('fs');
 var path = require('path');
 var b = require('../travel-plan-tw/assets/build.js');
-var extractTripData = require('../travel-plan-tw/assets/validate.js').extractTripData;
+var icons = require('../travel-plan-tw/assets/icons.js');
+var extractTripData = require('../travel-plan-tw/assets/load.js').extractTripData;
+var fullTrip = require('./fixtures/trip.js');
 
-var ASSETS = path.join(__dirname, '..', 'travel-plan-tw', 'assets');
-var template = fs.readFileSync(path.join(ASSETS, 'template.html'), 'utf8');
-var mapJs = fs.readFileSync(path.join(ASSETS, 'map.js'), 'utf8');
+var TEMPLATE = fs.readFileSync(path.join(__dirname, '../travel-plan-tw/assets/template.html'), 'utf8');
 
-function trip() {
-  return {
-    title: '測試行程',
-    startDate: '2026-10-10',
-    disclaimer: '本頁全部資訊為 AI 整理的參考，可能不準確或過時，請以官方公告為準。',
-    tips: ['</script><script>alert(1)</script>'],
-    days: [{ date: '2026-10-10', slots: [{ period: 'morning', name: '赤崁樓', lat: 22.9975, lng: 120.2025 }] }],
-  };
-}
-
-test('指定主題會落在 data-theme', function () {
-  var html = b.buildHTML(template, trip(), mapJs, 'night');
-  assert.match(html, /data-theme="night"/);
+test('主題：參數 > trip.theme > 標題雜湊，同一個標題每次都一樣', function () {
+  var t = fullTrip();
+  assert.match(b.buildPage(t, 'night'), /data-theme="night"/);
+  assert.match(b.buildPage(t), /data-theme="tea"/);
+  delete t.theme;
+  assert.match(b.buildPage(t), new RegExp('data-theme="' + b.pickTheme(t.title) + '"'));
+  assert.ok(b.THEMES.indexOf(b.pickTheme('台南 3 天 2 夜')) !== -1);
+  t.theme = 'neon';
+  assert.match(b.buildPage(t), new RegExp('data-theme="' + b.pickTheme(t.title) + '"'), '不認識的主題退回雜湊，不寫進屬性');
 });
 
-test('沒指定主題：trip.theme 優先，再來標題雜湊（結果穩定）', function () {
-  var t = trip();
-  t.theme = 'forest';
-  assert.match(b.buildHTML(template, t, mapJs), /data-theme="forest"/);
-  var picked = b.pickTheme('台南 3 天 2 夜');
-  assert.ok(b.THEMES.indexOf(picked) !== -1);
-  assert.strictEqual(b.pickTheme('台南 3 天 2 夜'), picked);
+test('內嵌資料一字不差取得回來，也逃不出 script 區塊', function () {
+  var t = fullTrip();
+  t.tips = ['</script><script>alert(1)</script>', '反斜線 \\ 引號 " 換行 \n 結束', '$& $1 $$'];
+  var html = b.buildPage(t);
+  assert.deepStrictEqual(extractTripData(html), t);
+  assert.strictEqual(html.split('<script>alert(1)').length, 1);
 });
 
-test('trip-data 內嵌可取回且資料不失真', function () {
-  var html = b.buildHTML(template, trip(), mapJs, 'tea');
-  var back = extractTripData(html);
-  assert.ok(back, 'trip-data 要能解析');
-  assert.strictEqual(back.title, '測試行程');
-  assert.strictEqual(back.tips[0], '</script><script>alert(1)</script>');
+test('行程文字長得像佔位符也只是普通文字', function () {
+  var t = fullTrip();
+  t.title = '{{SCRIPT}}';
+  t.tips = ['{{TRIP_JSON}}', '$&'];
+  var html = b.buildPage(t);
+  assert.match(html, /<title>\{\{SCRIPT\}\}<\/title>/);
+  assert.match(html, /<li>\{\{TRIP_JSON\}\}<\/li>/);
+  assert.match(html, /<li>\$&amp;<\/li>/);
+  assert.strictEqual(html.split('function initTravelMap').length, 2, '引擎只內聯一次');
 });
 
-test('JSON 裡的 </script> 不會逃出 script 區塊', function () {
-  var html = b.buildHTML(template, trip(), mapJs, 'tea');
-  var block = html.match(/<script[^>]*id="trip-data"[^>]*>([\s\S]*?)<\/script>/)[1];
-  assert.strictEqual(block.indexOf('</script'), -1, 'JSON 內文不得含未跳脫的 </script');
+test('樣板的佔位符全部有填', function () {
+  assert.doesNotMatch(b.buildPage(fullTrip()), /\{\{[A-Z_]+\}\}/);
+  assert.match(b.buildPage(fullTrip()), /<meta name="description" content="2026\/10\/10（六）｜赤崁樓、林百貨、花園夜市">/);
 });
 
-test('nextStepHint：skill 在 cwd 底下用相對路徑', function () {
-  assert.strictEqual(
-    b.nextStepHint('/home/me/proj', '/home/me/proj/skills/travel-plan-tw/assets', 'out.html'),
-    'node "skills/travel-plan-tw/assets/validate.js" "out.html"'
-  );
+test('型別錯的欄位不進畫面，內嵌資料維持原樣', function () {
+  var t = fullTrip();
+  t.tips = '不是陣列';
+  t.days[0].slots[0].rating = '4.4 顆星';
+  t.days[0].dining = { meal: '午餐' };
+  var html = b.buildPage(t), body = html.slice(html.indexOf('<body>'), html.indexOf('id="trip-data"'));
+  assert.doesNotMatch(body, /undefined|\[object Object\]|不是陣列|4\.4 顆星/);
+  assert.deepStrictEqual(extractTripData(html), t);
 });
 
-test('nextStepHint：cwd 在別的目錄樹時印絕對路徑，不吐 ../home/…', function () {
-  var hint = b.nextStepHint('/tmp', '/home/me/.hermes/skills/travel-plan-tw/assets', 'out.html');
-  assert.strictEqual(hint, 'node "/home/me/.hermes/skills/travel-plan-tw/assets/validate.js" "out.html"');
-  assert.strictEqual(hint.indexOf('../'), -1, '不該出現往上跳的相對路徑');
+test('頁面用到的圖示都有定義，沒用到的不出貨', function () {
+  var html = b.buildPage(fullTrip());
+  html.replace(/href="#i-([a-z]+)"/g, function (_, name) {
+    assert.ok(icons.ICONS[name], '沒有這個圖示：' + name);
+    assert.ok(html.indexOf('id="i-' + name + '"') !== -1, 'sprite 少了 ' + name);
+    return '';
+  });
+  assert.doesNotMatch(html, /id="i-ship"/);
 });
 
-test('nextStepHint：中文檔名有空格，路徑要加引號才複製得動', function () {
-  var hint = b.nextStepHint('/tmp', '/opt/skill/assets', '台南 3 天 2 夜.html');
-  assert.match(hint, /"台南 3 天 2 夜\.html"$/);
+test('內聯的腳本語法沒壞、整行註解有拿掉', function () {
+  var html = b.buildPage(fullTrip()), script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
+  assert.doesNotThrow(function () { new Function(script); });
+  assert.doesNotMatch(script, /^\s*\/\/ /m);
 });
 
-test('佔位符全部換掉、引擎有內聯', function () {
-  var html = b.buildHTML(template, trip(), mapJs, 'tea');
-  assert.strictEqual(html.indexOf('{{'), -1, '不得殘留 {{ 佔位符');
-  assert.match(html, /function initTravelMap/);
-  assert.match(html, /<title>測試行程<\/title>/);
+test('頁面自成一檔：除了 CDN 與圖磚，不引用任何外部資源', function () {
+  assert.doesNotMatch(TEMPLATE, /<(?:script|link|img)[^>]+(?:src|href)="(?!data:)/);
+  assert.doesNotMatch(TEMPLATE, /@import|url\((?!"data:)/);
+});
+
+test('fileName：去掉各系統不收的字元，全空有備援', function () {
+  assert.strictEqual(b.fileName('台南 3/4 天: "吃" <爆>?'), '台南 34 天 吃 爆');
+  assert.strictEqual(b.fileName('../../etc/passwd'), 'etcpasswd');
+  assert.strictEqual(b.fileName('???'), '旅遊行程');
+  assert.strictEqual(b.fileName(undefined), '旅遊行程');
+});
+
+test('頁面記得是哪一版做的，回報問題和改舊頁面都用得到', function () {
+  var version = /version: "([\d.]+)"/.exec(fs.readFileSync(path.join(__dirname, '../travel-plan-tw/SKILL.md'), 'utf8'))[1];
+  assert.ok(b.buildPage(fullTrip()).includes('<meta name="generator" content="travel-plan-tw ' + version + '">'));
 });

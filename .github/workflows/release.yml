@@ -1,0 +1,31 @@
+# 推一個 v2.0.0 這樣的標籤，就會打包 skill 並附到 GitHub Release。版本說明取自 CHANGELOG.md。
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: 標籤要跟版本號一致
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: node --test test/*.test.js
+      - name: 打包（最上層是 skill 資料夾，claude.ai 才收）
+        run: |
+          git archive --format=zip --prefix=travel-plan-tw/ -o travel-plan-tw.zip HEAD:travel-plan-tw
+          cp travel-plan-tw.zip travel-plan-tw.skill
+      - name: 發佈
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on = index($0, "[" v "]") > 0; next} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" travel-plan-tw.zip travel-plan-tw.skill --title "$GITHUB_REF_NAME" --notes-file notes.md

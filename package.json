@@ -1,0 +1,15 @@
+{
+  "name": "travel-plan-tw",
+  "version": "2.0.0",
+  "private": true,
+  "description": "台灣旅客的行程頁：把旅遊計畫做成手機好讀的單檔 HTML（Claude skill）",
+  "license": "MIT",
+  "author": "sychen6192",
+  "repository": "github:sychen6192/travel-plan-tw",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "samples": "node scripts/samples.js",
+    "e2e": "node --test test/e2e/*.e2e.js"
+  }
+}

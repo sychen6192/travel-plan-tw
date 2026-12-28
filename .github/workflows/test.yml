@@ -5,19 +5,47 @@ on:
     branches: ["**"]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
+  unit:
+    name: 單元測試（${{ matrix.os }}，Node ${{ matrix.node }}）
+    # 同一個 repo 的分支開 PR 時，push 已經跑過了，不重跑
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [18, 20, 22, 24]
+        include:
+          - { os: windows-latest, node: 22 }
+          # Apple 晶片的機器常常缺貨，等 15 分鐘分不到就整個失敗。這裡要測的是 macOS 的檔案路徑，Intel 的一樣測得到
+          - { os: macos-26-intel, node: 22 }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test test/*.test.js
+        shell: bash
+
+  page:
+    name: 頁面實測（Chromium）
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          node-version: 20
-      - name: 單元測試
-        run: node --test test/*.test.js
-      - name: 範例端到端（build → validate）
+          node-version: 22
+      - name: 安裝瀏覽器與地圖套件
         run: |
-          node travel-plan-tw/assets/build.js samples/tainan-3d2n.trip.json -o /tmp/tainan.html
-          node travel-plan-tw/assets/validate.js /tmp/tainan.html
-          node travel-plan-tw/assets/build.js samples/okinawa-4d3n.trip.json -o /tmp/okinawa.html
-          node travel-plan-tw/assets/validate.js /tmp/okinawa.html
+          npm install --no-save --no-audit --no-fund playwright@1 leaflet@1.9.4 maplibre-gl@5.24.2 @maplibre/maplibre-gl-leaflet@0.1.4
+          npx playwright install --with-deps chromium
+      - run: npm run e2e

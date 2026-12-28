@@ -1,0 +1,11 @@
+name: 想要的功能
+description: 你在規劃或旅途中卡在哪裡
+labels: [idea]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: 什麼情況下會用到
+      description: 描述實際的旅行情境，比直接寫解法更有幫助
+    validations:
+      required: true
