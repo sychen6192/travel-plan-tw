@@ -4,8 +4,11 @@
 var parse = require('./parse.js');
 var map = require('./map.js');
 var icon = require('./icons.js').icon;
+var photoOf = require('./photos.js').photoOf;
 var buildICS = require('./ics.js').buildICS;
 var computeReminders = require('./reminders.js').computeReminders;
+
+function hasCoord(s) { return typeof s.lat === 'number' && typeof s.lng === 'number'; }
 
 // HTML 跳脫。map.js 也有一份，屬刻意重複——兩檔各自獨立，別合併。
 function esc(s) {
@@ -223,19 +226,6 @@ function renderMapSection(trip) {
 
 // —— 行程點 ——
 
-// 維基共享資源只對固定幾種寬度做縮圖，其他寬度會慢、甚至被擋。貼齊到不小於原本要求的那一級
-var WIKI_WIDTHS = [330, 500, 960, 1280, 1920];
-
-function photoOf(s) {
-  var src = safeUrl(s.photo), m;
-  if (!src) return null;
-  if ((m = /^https?:\/\/commons\.wikimedia\.org\/wiki\/Special:(?:FilePath|Redirect\/file)\/([^?#]+)(?:\?.*?width=(\d+))?/i.exec(src))) {
-    var want = Math.min(+m[2] || 960, 1920);
-    src = 'https://commons.wikimedia.org/wiki/Special:FilePath/' + m[1] + '?width=' + WIKI_WIDTHS.filter(function (w) { return w >= want; })[0];
-  } else m = /^https?:\/\/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?\w\/\w\w\/([^\/?#]+)/i.exec(src);
-  return { src: src, page: m ? 'https://commons.wikimedia.org/wiki/File:' + m[1] : '', credit: s.photoCredit || (m ? 'Wikimedia Commons' : '') };
-}
-
 function photoHTML(s) {
   var p = photoOf(s);
   if (!p) return '';
@@ -264,7 +254,7 @@ function legIcon(mode) {
 function legHTML(s, prev) {
   var t = s.transport || {};
   var how = [t.mode, t.duration, t.fare].filter(Boolean).join('・');
-  var route = prev && typeof s.lat === 'number'
+  var route = prev && hasCoord(s)
     ? link('leg__go', map.buildDirLink(prev.lat, prev.lng, s.lat, s.lng, t.mode), '看路線') : '';
   if (!how && !route) return '';
   return '<li class="leg' + (map.travelModeOf(t.mode) === 'walking' ? ' leg--walk' : '') + '">' + icon(legIcon(t.mode))
@@ -273,11 +263,11 @@ function legHTML(s, prev) {
 
 // n 是全程編號，跟地圖上的圖釘同一個號碼；key 是打卡記憶用的鍵
 function stopHTML(s, id, n, key, query) {
-  var range = parse.parseRange(s.time), hasCoord = typeof s.lat === 'number' && typeof s.lng === 'number';
+  var range = parse.parseRange(s.time);
   var facts = [['clock', s.openingHours], ['closed', s.closedDays], ['ticket', s.ticketPrice], ['season', s.seasonal]]
     .filter(function (f) { return f[1]; })
     .map(function (f) { return '<li>' + icon(f[0]) + '<span>' + esc(f[1]) + '</span></li>'; }).join('');
-  var links = (hasCoord ? link('btn btn--line', map.buildNavLink(s.lat, s.lng, s.name), '導航', 'nav')
+  var links = (hasCoord(s) ? link('btn btn--line', map.buildNavLink(s.lat, s.lng, s.name), '導航', 'nav')
       + map.buildMapAppLinks(s.lat, s.lng, s.name || '', query).map(function (l) { return link('btn btn--line', l.url, l.label, 'pin'); }).join('') : '')
     + link('btn btn--line', s.officialUrl, '官網', 'web');
   return '<li class="stop" id="' + id + '"' + (range ? ' data-start="' + range[0] + '" data-end="' + range[1] + '"' : '') + '>'
@@ -347,7 +337,7 @@ function renderDay(trip, index) {
     trip.days.slice(0, index + 1).forEach(function (d, di) {
       (d.slots || []).forEach(function (s, i) { if (s.name === slots[si].name && (di < index || i <= si)) seen++; });
     });
-    return slots[si].name + (seen > 1 ? '#' + seen : '');
+    return (slots[si].name || '') + (seen > 1 ? '#' + seen : '');
   }
 
   var tips = (day.tips || []).map(function (t) { return '<li>' + icon('tip') + '<span>' + esc(t) + '</span></li>'; }).join('');
@@ -472,10 +462,10 @@ function renderTips(trip) {
 
 // 只在用了第三方官方 skill 時出現
 function renderSources(trip) {
-  if (!trip.dataSources || !trip.dataSources.length) return '';
-  return '<p class="fine">部分資料來自：' + trip.dataSources.map(function (s) {
+  var names = (trip.dataSources || []).filter(function (s) { return s.name; }).map(function (s) {
     return esc(s.name + (s.scope ? '（' + s.scope + '）' : ''));
-  }).join('、') + '，時效性由各來源負責。</p>';
+  });
+  return names.length ? '<p class="fine">部分資料來自：' + names.join('、') + '，時效性由各來源負責。</p>' : '';
 }
 
 // —— 整頁 ——
@@ -522,7 +512,6 @@ module.exports = {
   renderDisclaimer: renderDisclaimer,
   renderRouteSvg: renderRouteSvg,
   renderMapSection: renderMapSection,
-  photoOf: photoOf,
   mergeMeals: mergeMeals,
   renderDay: renderDay,
   renderDays: renderDays,

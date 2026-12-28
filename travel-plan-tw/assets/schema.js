@@ -31,7 +31,7 @@ var TRIP = {
   }],
   budget: { items: [{ label: 's!', amount: 's!', note: 's' }], total: 's', note: 's' },
   disclaimer: 's!',
-  dataSources: [{ name: 's!', scope: 's', realtime: 'b' }],
+  dataSources: [{ name: 's!', scope: 's' }],
   tips: ['s'],
   reminders: [{ item: 's!', leadDays: 'n!', opens: 'b' }],
   days: [{

@@ -10,7 +10,7 @@ function computeReminders(startDateISO, items) {
     .map(function (it) {
       return { item: it.item, leadDays: it.leadDays, opens: !!it.opens, deadline: addDays(startDateISO, -it.leadDays) };
     })
-    .filter(function (r) { return r.deadline; })
+    .filter(function (r) { return r.item && r.deadline; })
     .sort(function (a, b) {
       return a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : 0;
     });

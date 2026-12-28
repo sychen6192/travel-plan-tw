@@ -8,6 +8,7 @@ var map = require('./map.js');
 var ics = require('./ics.js');
 var load = require('./load.js');
 var checkWording = require('./wording.js').checkWording;
+var photos = require('./photos.js');
 var computeReminders = require('./reminders.js').computeReminders;
 
 function haversineKm(lat1, lng1, lat2, lng2) {
@@ -202,7 +203,8 @@ function checkPlaces(t, out) {
   eachSlot(t, function (s, at) {
     if (s.rating !== undefined && (s.rating < 0 || s.rating > 5)) out.errors.push(at + ' rating 用 5 分制，現在是 ' + s.rating);
     if (s.name && !s.openingHours && !s.closedDays) noHours.push(s.name);
-    if (s.photo && !/^https:\/\/(commons|upload)\.wikimedia\.org\//i.test(s.photo)) foreign.push(s.name);
+    if (s.photo && !photos.photoOf(s)) out.errors.push(at + ' photo 要是 https 網址或「File:Commons檔名」，現在是「' + s.photo.slice(0, 40) + '」');
+    else if (s.photo && !photos.fileOf(s.photo)) foreign.push(s.name);
     else if (s.photo && !s.photoCredit) noCredit.push(s.name);
     if (!hasCoord(s)) return;
     // 越界通常是經緯度寫反（例如 lat: 121.5）
@@ -223,7 +225,7 @@ function checkPlaces(t, out) {
   });
 
   if (noHours.length) out.warnings.push('沒寫 openingHours 或 closedDays：' + noHours.join('、') + '。查一下；真的沒有限制就寫「全天開放」');
-  if (noCredit.length) out.warnings.push('Wikimedia 照片沒寫 photoCredit（作者與授權）：' + noCredit.join('、') + '。多數授權要求標示，photos.js 可以自動補');
+  if (noCredit.length) out.warnings.push('Wikimedia 照片沒寫 photoCredit（作者與授權）：' + noCredit.join('、') + '。多數授權要求標示，跑 photos.js 會自動補');
   if (foreign.length) out.warnings.push('照片不是來自 Wikimedia Commons：' + foreign.join('、') + '。確認有授權才能放進頁面');
 }
 
@@ -257,7 +259,9 @@ function mentions(items, name) {
 function checkTodos(t, out, opts) {
   var items = t.reminders || [];
   items.forEach(function (r, i) {
-    if (r.leadDays !== undefined && (r.leadDays < 0 || r.leadDays % 1 !== 0)) out.errors.push('reminders[' + i + '].leadDays 要是 0 以上的整數，現在是 ' + r.leadDays);
+    if (r.leadDays !== undefined && !(r.leadDays >= 0 && r.leadDays <= 730 && r.leadDays % 1 === 0)) {
+      out.errors.push('reminders[' + i + '].leadDays 要是 0 到 730 的整數，現在是 ' + r.leadDays);
+    }
   });
   if (opts.today && t.startDate >= opts.today) computeReminders(t.startDate, items).forEach(function (r) {
     if (!r.opens && r.deadline < opts.today) {

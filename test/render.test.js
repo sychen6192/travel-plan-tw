@@ -137,18 +137,6 @@ test('沒座標的點照樣排進時間軸，但不編號、不給導航', funct
   assert.strictEqual(r.renderMapSection(t), '', '整趟沒座標就沒有地圖區');
 });
 
-test('photoOf：維基照片貼齊標準寬度、連回授權頁；其他來源原樣', function () {
-  assert.deepStrictEqual(r.photoOf({ photo: 'https://commons.wikimedia.org/wiki/Special:FilePath/A_b.jpg?width=640' }), {
-    src: 'https://commons.wikimedia.org/wiki/Special:FilePath/A_b.jpg?width=960', page: 'https://commons.wikimedia.org/wiki/File:A_b.jpg', credit: 'Wikimedia Commons',
-  });
-  assert.match(r.photoOf({ photo: 'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg' }).src, /width=960$/, '沒寫寬度會抓原圖，補上');
-  assert.match(r.photoOf({ photo: 'https://commons.wikimedia.org/wiki/Special:FilePath/A.jpg?width=9999' }).src, /width=1920$/);
-  assert.strictEqual(r.photoOf({ photo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/X.jpg/960px-X.jpg' }).page, 'https://commons.wikimedia.org/wiki/File:X.jpg');
-  assert.deepStrictEqual(r.photoOf({ photo: 'https://example.com/a.jpg', photoCredit: '自己拍' }), { src: 'https://example.com/a.jpg', page: '', credit: '自己拍' });
-  assert.strictEqual(r.photoOf({}), null);
-  assert.strictEqual(r.photoOf({ photo: 'data:image/png;base64,xx' }), null);
-});
-
 test('照片：標出作者授權，載不到就整塊收掉；沒照片不留空框', function () {
   var html = r.renderDay(fullTrip(), 0);
   assert.strictEqual(count(html, '<figure'), 1);

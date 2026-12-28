@@ -75,6 +75,13 @@ test('頁面上每個 class 都有樣式，沒有寫了沒人用的', function (
   });
 });
 
+test('收錄的圖示都有用到', function () {
+  var source = asset('render.js');
+  Object.keys(require('../travel-plan-tw/assets/icons.js').ICONS).forEach(function (k) {
+    assert.ok(source.indexOf("'" + k + "'") !== -1, '沒人用的圖示：' + k);
+  });
+});
+
 test('CDN 版本釘死、帶 SRI', function () {
   var page = asset('page.js');
   var libs = page.match(/'(?:@[\w-]+\/)?[\w-]+@\d+\.\d+\.\d+\/[^']+', 'sha384-[A-Za-z0-9+\/]{64}'/g);
