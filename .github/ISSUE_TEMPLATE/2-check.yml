@@ -1,0 +1,20 @@
+name: 檢核誤判
+description: 沒問題的行程被擋下來，或明顯撞公休卻沒抓到
+labels: [validator]
+body:
+  - type: textarea
+    id: text
+    attributes:
+      label: 原始字串與日期
+      description: closedDays、openingHours、time 寫了什麼，那天是幾月幾號
+      placeholder: |
+        date: 2026-10-10（六）
+        closedDays: "每月第二、四個週三休"
+    validations:
+      required: true
+  - type: textarea
+    id: expect
+    attributes:
+      label: 檢核說什麼、應該怎麼判斷
+    validations:
+      required: true

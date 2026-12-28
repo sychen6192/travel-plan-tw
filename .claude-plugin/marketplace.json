@@ -1,21 +1,18 @@
 {
   "name": "travel-plan-tw",
+  "description": "台灣旅客的行程頁：把旅遊計畫做成手機好讀的單檔 HTML",
   "owner": {
-    "name": "sychen6192"
+    "name": "sychen6192",
+    "url": "https://github.com/sychen6192"
   },
   "plugins": [
     {
       "name": "travel-plan-tw",
       "source": "./",
-      "description": "台灣版旅遊行程視覺化：說一句「幫我排台南三天兩夜」，產出離線可讀、手機優先的單檔 HTML 行程頁（互動地圖、每日時間軸、出發前訂票提醒、預算試算、一鍵加入行事曆）。需要 Node.js 18 以上。",
-      "version": "1.1.0",
-      "author": {
-        "name": "sychen6192"
-      },
-      "homepage": "https://github.com/sychen6192/travel-plan-tw",
-      "license": "MIT",
-      "strict": false,
-      "skills": ["./travel-plan-tw"]
+      "description": "說一句「幫我排台南三天兩夜」，拿到手機好讀、離線也看得到的單檔 HTML 行程頁：地圖、每日時間軸、出發前待辦、行前須知、預算、一鍵加入行事曆。需要 Node.js 18 以上。",
+      "version": "2.0.0",
+      "category": "productivity",
+      "keywords": ["travel", "itinerary", "taiwan", "zh-tw", "旅遊", "行程", "自由行"]
     }
   ]
 }

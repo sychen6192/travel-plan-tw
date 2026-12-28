@@ -1,0 +1,24 @@
+name: 頁面或指令壞掉
+description: 畫面跑版、按鈕沒反應、build 失敗
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: 發生什麼事
+      description: 做了什麼、看到什麼、原本以為會怎樣。跑版請附截圖。
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: 能重現的 trip.json 片段
+      description: 只留出問題的那一天就好。貼之前拿掉訂位代號、姓名這類個人資料。
+      render: json
+  - type: input
+    id: env
+    attributes:
+      label: 環境
+      placeholder: Claude Code 2.1／Node 22／iPhone 15 Safari
+    validations:
+      required: true

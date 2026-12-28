@@ -1,0 +1,14 @@
+{
+  "name": "travel-plan-tw",
+  "version": "2.0.0",
+  "description": "說一句「幫我排台南三天兩夜」，拿到手機好讀、離線也看得到的單檔 HTML 行程頁：地圖、每日時間軸、出發前待辦、行前須知、預算、一鍵加入行事曆。需要 Node.js 18 以上。",
+  "author": {
+    "name": "sychen6192",
+    "url": "https://github.com/sychen6192"
+  },
+  "homepage": "https://github.com/sychen6192/travel-plan-tw",
+  "repository": "https://github.com/sychen6192/travel-plan-tw",
+  "license": "MIT",
+  "keywords": ["travel", "itinerary", "taiwan", "zh-tw", "旅遊", "行程", "自由行"],
+  "skills": ["./travel-plan-tw"]
+}

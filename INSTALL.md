@@ -1,62 +1,73 @@
 # 安裝指南
 
-給還不熟終端機的朋友，照著做就好。裝完你就能在 Claude Code 說「幫我排台南三天兩夜」。
+照你平常用 Claude 的方式，挑一種就好。裝完直接跟 Claude 說「幫我排台南三天兩夜」。
 
-## 需要準備
+- [Claude 網頁版、桌面版](#claude-網頁版桌面版)：上傳一個檔案，不用碰終端機
+- [Claude Code](#claude-code)：兩行指令
+- [其他 AI 工具](#其他-ai-工具)
 
-- **Claude Code**：Anthropic 的 AI 終端機工具，[官方安裝說明](https://code.claude.com/docs)。
-- **Node.js**：組裝與檢核腳本要用（版本 18 以上即可）。到 [nodejs.org](https://nodejs.org/) 下載 LTS 版一路下一步。裝好後打開終端機輸入 `node --version`，有跳出版本號就成功。
+## Claude 網頁版、桌面版
 
-## 最快的裝法（推薦）：plugin 兩行指令
+1. 到[下載頁](https://github.com/sychen6192/travel-plan-tw/releases/latest)抓 `travel-plan-tw.zip`，不要解壓縮。
+2. 打開 [claude.ai 的 Skills 設定](https://claude.ai/customize/skills/yours)，按新增，選「上傳 skill」，把剛剛的檔案丟進去。
+3. 確認「程式碼執行與檔案建立」有打開，這個 skill 要靠它產生網頁。
 
-打開 Claude Code，輸入這兩行（第二行會跳出安裝確認，選好範圍按下去就好；若提示 `Run /reload-plugins to activate.` 就照做）：
+做好的 HTML 會出現在對話裡，下載下來就能用。
+
+這個環境連不到 Wikimedia，所以頁面不會有照片，其他功能都一樣。
+
+## Claude Code
+
+要先有 Node.js 18 以上。在終端機輸入 `node --version`，看得到版本號就可以；沒有的話到 [nodejs.org](https://nodejs.org/) 下載 LTS 版安裝。
+
+打開 Claude Code，輸入這兩行：
 
 ```
 /plugin marketplace add sychen6192/travel-plan-tw
 /plugin install travel-plan-tw@travel-plan-tw
 ```
 
-之後有更新，跑 `/plugin marketplace update` 就會拉到最新版。不想用 plugin、或要裝到 Codex 等其他環境，才需要走下面的手動裝法。
+看到提示要你跑 `/reload-plugins` 就照做。之後要更新，跑 `/plugin marketplace update travel-plan-tw`。
 
-## 手動裝法（Mac / Linux）
+### 不用 plugin 的裝法
+
+想自己改內容，或想固定在某個版本，把資料夾放進 skills 目錄也可以。
+
+Mac、Linux：
 
 ```bash
-# 1. 下載這個專案
 git clone https://github.com/sychen6192/travel-plan-tw.git
-
-# 2. 把 skill 連進 Claude Code 的 skills 資料夾
 mkdir -p ~/.claude/skills
 ln -s "$(pwd)/travel-plan-tw/travel-plan-tw" ~/.claude/skills/travel-plan-tw
 ```
 
-## 手動裝法（Windows）
-
-用「以系統管理員身分執行」打開 PowerShell：
+Windows（PowerShell）：
 
 ```powershell
 git clone https://github.com/sychen6192/travel-plan-tw.git
 New-Item -ItemType Directory -Force "$env:USERPROFILE\.claude\skills" | Out-Null
-New-Item -ItemType SymbolicLink `
-  -Path "$env:USERPROFILE\.claude\skills\travel-plan-tw" `
-  -Target "$PWD\travel-plan-tw\travel-plan-tw"
+Copy-Item -Recurse travel-plan-tw\travel-plan-tw "$env:USERPROFILE\.claude\skills\"
 ```
 
-沒辦法建符號連結的話，直接把 `travel-plan-tw` 整個資料夾複製到 `C:\Users\你的名字\.claude\skills\` 底下也行（之後更新要重複製一次）。
+Windows 這種裝法是複製一份，更新時先刪掉舊的資料夾再複製一次。
 
-## 裝完說哪句話
+## 其他 AI 工具
 
-打開 Claude Code，輸入：
-
-> 幫我排台南三天兩夜
-
-它會先聯網查資料、在對話裡給你逐日計畫，跟你確認後才產出 HTML 檔。產出的檔案用瀏覽器打開、傳到手機都可以；想改行程就把檔案丟回去說要改哪裡。
-
-## 裝到其他 Agent（例如 Codex）
-
-這個 skill 的核心是指令（`SKILL.md`）加純 JS 腳本，沒有綁定特定平台。只要你的 Agent 支援 skills 資料夾（例如 OpenAI Codex 的 `~/.codex/skills`），用同樣的方式建連結即可；Agent 只需要有聯網搜尋和執行 `node` 指令的能力。
+支援 Agent Skills 格式的工具（例如 Codex）都裝得起來，做法見[移植說明](travel-plan-tw/references/porting.md)。
 
 ## 常見問題
 
-- **說了觸發詞沒反應？** 確認 `~/.claude/skills/travel-plan-tw/SKILL.md` 這個路徑存在（連結有沒有建對），再重開 Claude Code。
-- **build 或 validate 報 `node: command not found`？** Node.js 沒裝好或沒進 PATH，重裝 LTS 版再開新的終端機視窗。
-- **產出的頁面地圖是空的？** 地圖圖磚要連線才會載入，文字行程離線照樣可讀；連上網重新整理就有。
+**說了「幫我排行程」，Claude 沒有用這個 skill。**
+重開一次對話。還是沒有的話，在 Claude Code 輸入 `/travel-plan-tw:travel-plan-tw`（自己放資料夾的是 `/travel-plan-tw`），或直接說「用 travel-plan-tw 幫我排」。
+
+**出現 `node: command not found`。**
+Node.js 沒裝好。裝完要關掉終端機重開。
+
+**iPhone 打開檔案，地圖不會動、打卡按不了。**
+iPhone 從「檔案」或 LINE 點開 HTML 只是預覽，不會執行程式。行程內容、導航連結、示意路線圖都看得到。想要完整功能，把檔案放到網路上用網址打開（網址公開的話，等於公開哪幾天不在家）。
+
+**地圖一直是示意圖。**
+沒連上網路，或圖資單位暫時連不上，頁面會留在示意圖。連上後重新整理就好。
+
+**想移除。**
+Claude Code 輸入 `/plugin uninstall travel-plan-tw@travel-plan-tw`。產生過的行程頁是獨立的檔案，不會受影響。

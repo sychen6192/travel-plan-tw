@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>travel-plan-tw：說一句話，拿到整份行程頁</title>
+<meta name="description" content="Claude 的旅遊行程 skill。產出手機好讀、離線也看得到的單檔網頁。">
+<link rel="icon" href="icon.png">
+<style>
+  :root { --ink: #12303b; --soft: #4a6570; --line: #cfdde2; --bg: #f3f8fa; --card: #fff; --brand: #0a4c63; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 17px/1.75 "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 880px; margin: 0 auto; padding: 56px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 6vw, 3rem); line-height: 1.25; text-wrap: balance; }
+  h2 { font-size: 1.25rem; margin: 48px 0 16px; }
+  p { max-width: 60ch; }
+  .lead { margin-top: 16px; font-size: 1.1rem; color: var(--soft); }
+  a { color: var(--brand); }
+  .demos { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+  .demo { display: block; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; text-decoration: none; color: inherit; }
+  .demo:hover, .demo:focus-visible { border-color: var(--brand); }
+  .demo b { display: block; font-size: 1.2rem; }
+  .demo span { color: var(--soft); }
+  pre { padding: 16px 18px; overflow-x: auto; font-size: .92rem; line-height: 1.7; background: #0f2c37; color: #e8f4f8; border-radius: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>說一句「幫我排台南三天兩夜」，拿到整份行程頁</h1>
+  <p class="lead">Claude 會查好營業時間、交通和票價，排完先跟你確認，再產出一個網頁檔。傳給同行的人、存在手機、沒有網路都打得開。</p>
+
+  <h2>先看成品</h2>
+  <div class="demos">
+    <a class="demo" href="tainan-3d2n.html"><b>台南 3 天 2 夜</b><span>高鐵、老城散步、夜市開市日</span></a>
+    <a class="demo" href="okinawa-4d3n.html"><b>沖繩 4 天 3 夜</b><span>自駕、入境準備、日圓換算</span></a>
+  </div>
+
+  <h2>裝進 Claude Code</h2>
+  <pre><code>/plugin marketplace add sychen6192/travel-plan-tw
+/plugin install travel-plan-tw@travel-plan-tw</code></pre>
+  <p>用 Claude 網頁版的人，看<a href="https://github.com/sychen6192/travel-plan-tw/blob/main/INSTALL.md">安裝指南</a>。原始碼在 <a href="https://github.com/sychen6192/travel-plan-tw">GitHub</a>，MIT 授權。</p>
+</main>
+</body>
+</html>
