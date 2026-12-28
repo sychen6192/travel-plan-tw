@@ -13,7 +13,7 @@
 
 這是給 Claude 用的 skill。Claude 會去查營業時間、交通和票價，排好先跟你確認，再產出一個 HTML 檔。整份行程就在這個檔案裡，傳 LINE 給同行的人、存在手機、在沒有網路的山上都打得開。
 
-想先看成品，下載這兩份用瀏覽器打開：[台南 3 天 2 夜](samples/tainan-3d2n.html)、[沖繩 4 天 3 夜](samples/okinawa-4d3n.html)。
+先看成品：[示範網站](https://sychen6192.github.io/travel-plan-tw/)，或直接打開[台南 3 天 2 夜](https://sychen6192.github.io/travel-plan-tw/tainan-3d2n.html)、[沖繩 4 天 3 夜](https://sychen6192.github.io/travel-plan-tw/okinawa-4d3n.html)。
 
 ## 安裝
 
