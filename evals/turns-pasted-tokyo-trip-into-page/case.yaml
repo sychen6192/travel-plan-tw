@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: turns-pasted-tokyo-trip-into-page
+expected_outcome: |
+  照使用者的順序做成頁面，補齊座標、營業時間、入境準備。上野動物園週一休園，會撲空，
+  要處理掉並講清楚。訂位代號不寫進頁面。

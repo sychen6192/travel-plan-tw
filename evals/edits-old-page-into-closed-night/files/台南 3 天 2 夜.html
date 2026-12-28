@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-theme="sunset">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>台南 3 天 2 夜</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+/* ============ 設計 tokens：預設主題（tea 珍奶米棕） ============ */
+:root {
+  --bg: #F5EFE6;
+  --bg-card: #FFFDF8;
+  --text: #2D2419;
+  --text-dim: #7A6E5D;
+  --accent: #8C5A2B;
+  --accent-ink: #FFFFFF;   /* 壓在 accent 上的文字色 */
+  --accent-soft: #EFE3D0;
+  --border: #E3D8C4;
+  --ok: #2E7D4F;
+  --ok-soft: #DFEEE4;
+  --warn: #B4530A;
+  --warn-soft: #FBE8D8;
+  --shadow: 0 1px 3px rgba(45, 36, 25, 0.08);
+  --radius: 14px;
+  --radius-sm: 8px;
+}
+html[data-theme="ocean"] {
+  --bg: #F0F7FA; --bg-card: #FFFFFF; --text: #12303E; --text-dim: #5A7A88;
+  --accent: #0E7C9E; --accent-ink: #FFFFFF; --accent-soft: #DCEEF5; --border: #CFE3EC;
+  --ok: #1F7A4D; --ok-soft: #DCEFE4; --warn: #B4530A; --warn-soft: #FBE8D8;
+  --shadow: 0 1px 3px rgba(18, 48, 62, 0.08);
+}
+html[data-theme="forest"] {
+  --bg: #14211C; --bg-card: #1C2E27; --text: #E8F0EA; --text-dim: #9BB0A4;
+  --accent: #5FBF8F; --accent-ink: #0E1B15; --accent-soft: #24382F; --border: #2E453A;
+  --ok: #7ACB9F; --ok-soft: #23392E; --warn: #E8A25B; --warn-soft: #3A2E20;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+html[data-theme="sunset"] {
+  --bg: #FFF6EF; --bg-card: #FFFDFA; --text: #3A2A22; --text-dim: #8A6F62;
+  --accent: #D4552A; --accent-ink: #FFFFFF; --accent-soft: #FCE7D9; --border: #F0DCCC;
+  --ok: #2E7D4F; --ok-soft: #E2F0E7; --warn: #B4530A; --warn-soft: #FAE4D0;
+  --shadow: 0 1px 3px rgba(58, 42, 34, 0.08);
+}
+html[data-theme="night"] {
+  --bg: #131722; --bg-card: #1B2231; --text: #E9EDF6; --text-dim: #98A2B8;
+  --accent: #6FA8FF; --accent-ink: #0D1320; --accent-soft: #232C40; --border: #2C3550;
+  --ok: #6FD09A; --ok-soft: #1F3229; --warn: #F0B35E; --warn-soft: #3A2F1E;
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+html[data-theme="blossom"] {
+  --bg: #FBF3F5; --bg-card: #FFFCFD; --text: #3B262E; --text-dim: #8A6E78;
+  --accent: #C94F76; --accent-ink: #FFFFFF; --accent-soft: #F6DFE6; --border: #EFD7DE;
+  --ok: #2E7D4F; --ok-soft: #E2F0E7; --warn: #B4530A; --warn-soft: #F9E5D6;
+  --shadow: 0 1px 3px rgba(59, 38, 46, 0.08);
+}
+
+/* ============ 基礎 ============ */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+  font-size: 15px;
+  line-height: 1.7;
+}
+.wrap { max-width: 520px; margin: 0 auto; padding: 20px 16px 40px; }
+a { color: var(--accent); }
+h1, h2, h3, h4 { line-height: 1.35; text-wrap: balance; }
+img { max-width: 100%; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ============ 頁首 ============ */
+.hero { padding: 20px 0 8px; }
+.hero__kicker {
+  color: var(--accent); font-size: 12px; font-weight: 700;
+  letter-spacing: 0.35em; margin-bottom: 8px;
+}
+.hero__title { font-size: 30px; font-weight: 900; letter-spacing: 0.02em; }
+.hero__dates {
+  color: var(--text-dim); margin-top: 8px; font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.hero__meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.chip {
+  display: inline-block; background: var(--accent-soft); color: var(--accent);
+  border-radius: 999px; padding: 2px 12px; font-size: 12.5px; font-weight: 700;
+}
+.chip--today { background: var(--warn-soft); color: var(--warn); }
+.ics-btn {
+  display: inline-block; margin-top: 14px; padding: 6px 16px;
+  background: var(--accent); color: var(--accent-ink);
+  border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none;
+}
+
+/* ============ 區塊 ============ */
+.sec { margin-top: 36px; }
+.sec__title {
+  font-size: 19px; font-weight: 800; margin-bottom: 14px;
+  padding-left: 12px; border-left: 4px solid var(--accent);
+}
+
+/* ============ 待辦清單 ============ */
+.todo { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.todo__item {
+  position: relative;
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); box-shadow: var(--shadow);
+}
+.todo__item input { position: absolute; opacity: 0; }
+.todo__item label {
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; cursor: pointer;
+}
+.todo__item label::before {
+  content: ""; align-self: center; flex: none;
+  width: 18px; height: 18px; border-radius: 5px;
+  border: 2px solid var(--text-dim); transition: background 0.15s, border-color 0.15s;
+}
+.todo__item input:checked + label::before {
+  background: var(--ok); border-color: var(--ok);
+  background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 14 14"><path d="M3 7.5 6 10l5-6" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+  background-size: 12px; background-position: center; background-repeat: no-repeat;
+}
+.todo__item input:checked + label .todo__label { text-decoration: line-through; color: var(--text-dim); }
+.todo__item input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-sm); }
+.todo__deadline {
+  color: var(--warn); font-weight: 800; font-size: 13.5px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.todo__label { font-weight: 600; }
+.todo__lead { color: var(--text-dim); font-size: 12px; margin-left: auto; white-space: nowrap; }
+
+/* ============ 卡片群 ============ */
+.cards { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.cards + .cards { margin-top: 12px; }
+.info-card, .tcard, .hotel, .alt {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px;
+}
+.info-card__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.info-card__head h3 { font-size: 15px; font-weight: 800; }
+.info-card__icon { font-size: 18px; }
+.info-card__body { color: var(--text); font-size: 14px; }
+.info-card__body p + p { margin-top: 6px; }
+.info-card__alert {
+  margin-top: 8px; padding: 8px 10px; border-radius: var(--radius-sm);
+  background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 13px;
+}
+.plain-list { list-style: none; }
+.plain-list li { padding-left: 1em; position: relative; }
+.plain-list li::before { content: "・"; position: absolute; left: 0; color: var(--accent); }
+
+/* ============ 交通票券 ============ */
+.tcard--booked { border-color: var(--accent); border-width: 1.5px; }
+.tcard__row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.tcard__label { font-weight: 800; font-size: 15px; }
+.tcard__meta {
+  display: flex; gap: 12px; flex-wrap: wrap; color: var(--text-dim);
+  font-size: 13.5px; font-variant-numeric: tabular-nums; margin-top: 2px;
+}
+.tcard__note { color: var(--text-dim); font-size: 13px; margin-top: 6px; }
+
+/* ============ 徽章與小標 ============ */
+.pill {
+  display: inline-block; background: var(--accent-soft); color: var(--accent);
+  border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 700;
+  white-space: nowrap;
+}
+.pill--tier { background: var(--accent); color: var(--accent-ink); }
+.pill--period { background: var(--accent); color: var(--accent-ink); }
+.badge {
+  display: inline-block; border-radius: 999px; padding: 1px 10px;
+  font-size: 12px; font-weight: 800; white-space: nowrap;
+}
+.badge--ok { background: var(--ok-soft); color: var(--ok); }
+.badge--pick { background: var(--accent-soft); color: var(--text-dim); }
+.badge--warn { background: var(--warn-soft); color: var(--warn); margin-top: 8px; }
+
+/* ============ 住宿 ============ */
+.area + .area { margin-top: 20px; }
+.area__name { font-size: 16px; font-weight: 800; }
+.area__reason { color: var(--text-dim); font-size: 13.5px; margin: 4px 0 10px; }
+
+/* ============ 免責聲明 ============ */
+.disclaimer {
+  margin-top: 28px; padding: 12px 16px; border-radius: var(--radius);
+  background: var(--warn-soft); color: var(--warn);
+  font-size: 12.5px; line-height: 1.8;
+}
+
+/* ============ 地圖 ============ */
+.map-wrap {
+  border-radius: var(--radius); overflow: hidden;
+  border: 1px solid var(--border); box-shadow: var(--shadow);
+}
+#map { height: 340px; background: var(--accent-soft); }
+.map-note { color: var(--text-dim); font-size: 12.5px; margin-top: 8px; }
+.map-fallback { background: var(--accent-soft); }
+.map-fallback svg { display: block; width: 100%; height: auto; }
+.map-fallback__note {
+  padding: 10px 16px 12px; color: var(--text-dim); font-size: 12.5px;
+}
+.route-pin { background: none; border: none; }
+.route-pin__num {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--accent); color: var(--accent-ink);
+  font-weight: 800; font-size: 13px;
+  border: 2px solid var(--bg-card); box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+}
+.leaflet-popup-content { font-family: inherit; }
+
+/* ============ 預算試算 ============ */
+.budget {
+  list-style: none; background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+}
+.budget__row {
+  display: flex; align-items: baseline; gap: 10px; padding: 10px 16px;
+  border-bottom: 1px solid var(--border); font-size: 14px;
+}
+.budget__row:last-child { border-bottom: none; }
+.budget__label { font-weight: 700; }
+.budget__note { color: var(--text-dim); font-size: 12.5px; }
+.budget__amount {
+  margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.budget__row--total { background: var(--accent-soft); }
+.budget__row--total .budget__amount { color: var(--accent); font-weight: 800; }
+.budget__foot { color: var(--text-dim); font-size: 12.5px; margin-top: 8px; }
+.pass-price { margin-left: 8px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.pass-note { color: var(--text-dim); font-size: 12.5px; }
+
+/* ============ 每日行程 ============ */
+.day { margin-top: 26px; }
+.day__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.day--today .day__num { background: var(--warn); color: #fff; }
+.day__progress {
+  margin-left: auto; color: var(--text-dim); font-size: 12.5px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.day__num {
+  background: var(--accent); color: var(--accent-ink);
+  border-radius: 999px; padding: 2px 14px; font-size: 13px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.day__date { font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.day__theme { width: 100%; color: var(--text-dim); font-size: 14px; margin-top: 2px; }
+.day__tips { margin-top: 10px; }
+.day__tips p {
+  background: var(--accent-soft); border-radius: var(--radius-sm);
+  padding: 8px 12px; font-size: 13.5px;
+}
+.day__tips p + p { margin-top: 6px; }
+.alts { margin-top: 12px; }
+.alts__title { font-size: 13px; font-weight: 800; color: var(--text-dim); margin-bottom: 8px; }
+.alt__label { font-weight: 800; font-size: 14.5px; }
+.alt__summary { color: var(--text-dim); font-size: 13.5px; margin-top: 4px; }
+
+/* 時間軸：左側軌道 + 時段標記 */
+.tl {
+  margin-top: 16px; display: flex; flex-direction: column; gap: 18px;
+  border-left: 2px dashed var(--border); padding-left: 16px; margin-left: 6px;
+}
+.tl__slot { position: relative; }
+.tl__slot .pill--period { position: relative; margin-bottom: 8px; }
+.tl__slot::before {
+  content: ""; position: absolute; left: -22px; top: 7px;
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--accent); border: 2px solid var(--bg);
+}
+
+/* 行程點卡片 */
+.slot-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+  overflow: hidden; margin-top: 8px;
+}
+.slot-card--now { border-color: var(--accent); border-width: 2px; }
+.slot-card--done { opacity: 0.55; }
+.slot-card--done .slot-card__head h4 { text-decoration: line-through; }
+.done-btn {
+  flex: none; width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--border); background: transparent; color: transparent;
+  font-size: 14px; font-weight: 800; line-height: 1; cursor: pointer;
+}
+.done-btn:hover { border-color: var(--ok); }
+.slot-card--done .done-btn { background: var(--ok); border-color: var(--ok); color: #fff; }
+.kv-link {
+  display: inline-block; margin-top: 8px; margin-right: 10px;
+  color: var(--accent); font-size: 13px; font-weight: 700;
+}
+.ph {
+  position: relative; aspect-ratio: 5 / 2;
+  background: linear-gradient(135deg, var(--accent-soft), var(--bg));
+}
+.ph img {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  object-fit: cover; display: block;
+}
+.ph__name {
+  position: absolute; left: 12px; bottom: 8px;
+  color: var(--text-dim); font-weight: 800; font-size: 14px; letter-spacing: 0.1em;
+}
+/* 名稱寫在 img 前面：圖片正常時蓋住名稱，載入失敗（onerror 隱藏）時名稱自然露出 */
+.slot-card__body { padding: 12px 16px 14px; }
+.slot-card__head { display: flex; align-items: baseline; gap: 10px; }
+.slot-card__head h4 { font-size: 16px; font-weight: 800; flex: 1; }
+.rating { color: var(--warn); font-weight: 800; font-size: 13.5px; white-space: nowrap; }
+.slot-card__time {
+  color: var(--accent); font-weight: 700; font-size: 13px;
+  font-variant-numeric: tabular-nums; margin-top: 2px;
+}
+.slot-card__review { font-size: 14px; margin-top: 6px; }
+.kv { list-style: none; margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
+.kv li { font-size: 13px; color: var(--text-dim); display: flex; gap: 6px; }
+.kv__ico { flex: none; }
+.action-btn {
+  display: inline-block; margin-top: 10px; padding: 5px 14px;
+  background: var(--accent); color: var(--accent-ink);
+  border-radius: 999px; font-size: 13px; font-weight: 700; text-decoration: none;
+}
+
+/* ============ 餐飲 ============ */
+.meals { margin-top: 14px; display: grid; grid-template-columns: 1fr; gap: 10px; }
+.meal {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 16px;
+}
+.meal__head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.meal__head h4 { font-size: 15px; font-weight: 800; }
+.meal__hours { color: var(--text-dim); font-size: 12.5px; margin-top: 4px; }
+.meal__dishes { list-style: none; margin-top: 6px; }
+.meal__dishes li {
+  display: flex; align-items: baseline; gap: 8px; font-size: 13.5px;
+  padding: 2px 0;
+}
+.meal__dishes li::before { content: "・"; color: var(--accent); }
+.dish-price {
+  margin-left: auto; color: var(--text-dim);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+
+/* ============ 實用提醒／來源／頁尾 ============ */
+.tips-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.tips-list li {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 10px 14px; font-size: 14px;
+  box-shadow: var(--shadow);
+}
+.sources { margin-top: 24px; color: var(--text-dim); font-size: 12px; }
+.foot {
+  margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border);
+  color: var(--text-dim); font-size: 12px; text-align: center;
+}
+
+/* ============ 桌面版 ============ */
+@media (min-width: 768px) {
+  body { font-size: 16px; }
+  .wrap { max-width: 920px; padding: 32px 32px 56px; }
+  .hero__title { font-size: 40px; }
+  .cards { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .meals { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  #map { height: 440px; }
+  .slot-card { display: flex; }
+  .ph { flex: none; width: 250px; aspect-ratio: auto; min-height: 100%; }
+  .slot-card__body { flex: 1; }
+  .todo__item label { padding: 12px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ============ 列印（帶長輩的紙本場景）：黑白、藏互動、卡片不跨頁 ============ */
+@media print {
+  html[data-theme] {
+    --bg: #fff; --bg-card: #fff; --text: #000; --text-dim: #444;
+    --accent: #000; --accent-ink: #fff; --accent-soft: #eee; --border: #bbb;
+    --ok: #000; --ok-soft: #eee; --warn: #000; --warn-soft: #eee; --shadow: none;
+  }
+  .map-wrap, .map-note, .action-btn, .ics-btn, .done-btn, .kv-link { display: none !important; }
+  .wrap { max-width: 100%; padding: 0; }
+  .slot-card, .info-card, .tcard, .hotel, .meal, .todo__item, .alt { break-inside: avoid; }
+  .slot-card { display: block; }
+  .ph { display: none; }
+  a { color: #000; text-decoration: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero"><p class="hero__kicker">旅遊行程</p><h1 class="hero__title">台南 3 天 2 夜</h1><p class="hero__dates">11/5（五）－11/7（日）</p><p class="hero__meta"><span class="chip">3 天 2 夜</span><span class="chip">9 個行程點</span></p><a class="ics-btn" download="台南 3 天 2 夜.ics" href="data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2Ftravel-plan-tw%2F%2FZH-TW%0D%0AX-WR-CALNAME%3A%E5%8F%B0%E5%8D%97%203%20%E5%A4%A9%202%20%E5%A4%9C%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A0-0%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271105T100000%0D%0ADTEND%3A20271105T113000%0D%0ASUMMARY%3A%E8%B5%A4%E5%B4%81%E6%A8%93%0D%0ADESCRIPTION%3A%E5%BA%9C%E5%9F%8E%E4%B8%89%E7%99%BE%E5%A4%9A%E5%B9%B4%E7%9A%84%E5%9C%B0%E6%A8%99%EF%BC%8C%E7%B4%85%E7%A3%9A%E9%A3%9B%E7%B0%B7%E9%85%8D%E5%BA%AD%E5%9C%92%E5%BE%88%E5%A5%BD%E6%8B%8D%0D%0A%20%EF%BC%8C%E7%99%BB%E6%A8%93%E5%8F%AF%E4%BB%A5%E7%9C%8B%E8%80%81%E5%9F%8E%E5%8D%80%E5%B1%8B%E9%A0%82%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E5%8F%B0%E9%90%B5%E6%B2%99%E5%B4%99%E7%B7%9A%E5%88%B0%E5%8F%B0%E5%8D%97%E7%AB%99%0D%0A%20%E5%BE%8C%E8%BD%89%E5%85%AC%E8%BB%8A%203%20%E8%B7%AF%E3%83%BBNT%2425%EF%BC%8BNT%2418%E3%83%BB%E7%B4%84%2040%20%E5%88%86%E9%90%98%5Cn%E9%96%80%E7%A5%A8%EF%BC%9A%E5%85%A8%E7%A5%A8%20NT%24%0D%0A%2070%0D%0AGEO%3A22.9975%3B120.2025%0D%0ALOCATION%3A%E8%B5%A4%E5%B4%81%E6%A8%93%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A0-1%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271105T140000%0D%0ADTEND%3A20271105T153000%0D%0ASUMMARY%3A%E6%9E%97%E7%99%BE%E8%B2%A8%0D%0ADESCRIPTION%3A1932%20%E5%B9%B4%E7%9A%84%E8%80%81%E7%99%BE%E8%B2%A8%EF%BC%8C%E6%89%8B%E6%90%96%E9%90%B5%E9%96%80%E9%9B%BB%E6%A2%AF%E9%82%84%E5%9C%A8%E5%8B%95%EF%BC%8C%E9%A0%82%E6%A8%93%0D%0A%20%E7%A5%9E%E7%A4%BE%E7%9C%8B%E5%A4%95%E9%99%BD%E5%89%8D%E7%9A%84%E5%B8%82%E6%99%AF%E5%89%9B%E5%A5%BD%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E6%AD%A5%E8%A1%8C%E3%83%BB%E7%B4%84%2012%20%E5%88%86%E9%90%98%5Cn%E9%96%80%0D%0A%20%E7%A5%A8%EF%BC%9A%E5%85%8D%E9%96%80%E7%A5%A8%0D%0AGEO%3A22.992%3B120.1993%0D%0ALOCATION%3A%E6%9E%97%E7%99%BE%E8%B2%A8%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A0-2%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271105T183000%0D%0ADTEND%3A20271105T210000%0D%0ASUMMARY%3A%E5%A4%A7%E6%9D%B1%E5%A4%9C%E5%B8%82%0D%0ADESCRIPTION%3A%E5%9C%A8%E5%9C%B0%E4%BA%BA%E6%AF%94%E4%BE%8B%E9%AB%98%E7%9A%84%E5%A4%9C%E5%B8%82%EF%BC%8C%E7%83%A4%E9%B4%A8%E5%A4%BE%E9%A4%85%E5%92%8C%E4%BA%8C%E5%B8%AB%E5%85%84%E6%BB%B7%E5%91%B3%0D%0A%20%E6%98%AF%E8%80%81%E9%9D%A2%E5%AD%94%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E5%85%AC%E8%BB%8A%206%20%E8%B7%AF%E3%83%BBNT%2418%E3%83%BB%E7%B4%84%2020%20%E5%88%86%E9%90%98%0D%0AGEO%3A22.9806%3B120.2243%0D%0ALOCATION%3A%E5%A4%A7%E6%9D%B1%E5%A4%9C%E5%B8%82%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A1-0%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271106T090000%0D%0ADTEND%3A20271106T103000%0D%0ASUMMARY%3A%E5%AE%89%E5%B9%B3%E5%8F%A4%E5%A0%A1%0D%0ADESCRIPTION%3A%E5%9B%9B%E7%99%BE%E5%B9%B4%E5%89%8D%E7%9A%84%E7%86%B1%E8%98%AD%E9%81%AE%E5%9F%8E%E9%81%BA%E8%B7%A1%EF%BC%8C%E7%9E%AD%E6%9C%9B%E5%A1%94%E4%B8%8A%E7%9C%8B%E5%AE%89%E5%B9%B3%E6%B8%AF%0D%0A%20%EF%BC%8C%E9%85%8D%E6%A8%B9%E5%B1%8B%E5%89%9B%E5%A5%BD%E5%8D%8A%E5%A4%A9%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E5%85%AC%E8%BB%8A%202%20%E8%B7%AF%E3%83%BBNT%2418%E3%83%BB%E7%B4%84%2025%20%E5%88%86%E9%90%98%0D%0A%20%5Cn%E9%96%80%E7%A5%A8%EF%BC%9A%E5%85%A8%E7%A5%A8%20NT%2470%0D%0AGEO%3A23.0016%3B120.1606%0D%0ALOCATION%3A%E5%AE%89%E5%B9%B3%E5%8F%A4%E5%A0%A1%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A1-1%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271106T110000%0D%0ADTEND%3A20271106T123000%0D%0ASUMMARY%3A%E5%AE%89%E5%B9%B3%E6%A8%B9%E5%B1%8B%E3%83%BB%E5%BE%B7%E8%A8%98%E6%B4%8B%E8%A1%8C%0D%0ADESCRIPTION%3A%E6%A6%95%E6%A8%B9%E6%A0%B9%E6%8A%8A%E6%95%B4%E6%A3%9F%E8%80%81%E5%80%89%E5%BA%AB%E5%90%83%E6%8E%89%E7%9A%84%E5%A5%87%E6%99%AF%EF%BC%8C%E6%A8%B9%E5%B1%8B%E5%BE%8C%E6%96%B9%E7%9A%84%0D%0A%20%E5%A4%A9%E6%A9%8B%E6%AD%A5%E9%81%93%E5%88%A5%E6%BC%8F%E6%8E%89%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E6%AD%A5%E8%A1%8C%E3%83%BB%E7%B4%84%208%20%E5%88%86%E9%90%98%5Cn%E9%96%80%E7%A5%A8%EF%BC%9A%E5%85%A8%E7%A5%A8%20%0D%0A%20NT%2470%0D%0AGEO%3A23.0031%3B120.1592%0D%0ALOCATION%3A%E5%AE%89%E5%B9%B3%E6%A8%B9%E5%B1%8B%E3%83%BB%E5%BE%B7%E8%A8%98%E6%B4%8B%E8%A1%8C%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A1-2%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271106T183000%0D%0ADTEND%3A20271106T213000%0D%0ASUMMARY%3A%E8%8A%B1%E5%9C%92%E5%A4%9C%E5%B8%82%0D%0ADESCRIPTION%3A%E5%8F%B0%E5%8D%97%E6%9C%80%E5%A4%A7%E5%A4%9C%E5%B8%82%EF%BC%8C%E4%BA%BA%E6%BD%AE%E5%A4%9A%E4%BD%86%E6%94%A4%E4%BD%8D%E5%AF%86%E5%BA%A6%E9%AB%98%EF%BC%8C%E8%9A%B5%E4%BB%94%E7%85%8E%0D%0A%20%E3%80%81%E7%83%A4%E8%82%89%E3%80%81%E6%9C%A8%E7%93%9C%E7%89%9B%E5%A5%B6%E4%B8%80%E8%B7%AF%E5%90%83%E5%88%B0%E5%BA%95%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E5%BE%9E%E5%AE%89%E5%B9%B3%E6%90%AD%E8%A8%88%E7%A8%8B%E8%BB%8A%0D%0A%20%E6%88%96%E5%8F%AB%E8%BB%8A%E3%83%BB%E7%B4%84%20NT%24250%E3%83%BB%E7%B4%84%2020%20%E5%88%86%E9%90%98%0D%0AGEO%3A23.0119%3B120.2012%0D%0ALOCATION%3A%E8%8A%B1%E5%9C%92%E5%A4%9C%E5%B8%82%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A2-0%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271107T093000%0D%0ADTEND%3A20271107T110000%0D%0ASUMMARY%3A%E7%A5%9E%E8%BE%B2%E8%A1%97%0D%0ADESCRIPTION%3A%E6%B8%85%E4%BB%A3%E4%BA%94%E6%A2%9D%E6%B8%AF%E7%9A%84%E8%80%81%E8%A1%97%EF%BC%8C%E6%9C%A8%E9%80%A0%E8%A1%97%E5%B1%8B%E9%85%8D%E6%89%8B%E4%BD%9C%E5%B0%8F%E5%BA%97%EF%BC%8C%E6%98%AF%0D%0A%20%E5%8F%B0%E5%8D%97%E5%B7%B7%E5%BC%84%E7%9A%84%E4%BB%A3%E8%A1%A8%E4%BD%9C%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E6%AD%A5%E8%A1%8C%E3%83%BB%E7%B4%84%2010%20%E5%88%86%E9%90%98%0D%0AGEO%3A22.9977%3B120.1966%0D%0ALOCATION%3A%E7%A5%9E%E8%BE%B2%E8%A1%97%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A2-1%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271107T130000%0D%0ADTEND%3A20271107T150000%0D%0ASUMMARY%3A%E5%8F%B0%E5%8D%97%E5%B8%82%E7%BE%8E%E8%A1%93%E9%A4%A8%202%20%E9%A4%A8%0D%0ADESCRIPTION%3A%E7%99%BD%E8%89%B2%E7%A2%8E%E5%BD%A2%E5%B1%8B%E9%A0%82%E7%9A%84%E6%B8%85%E6%B0%B4%E6%A8%A1%E5%BB%BA%E7%AF%89%EF%BC%8C%E5%B1%95%E8%A6%BD%E4%B9%8B%E5%A4%96%E5%BB%BA%E7%AF%89%E6%9C%AC%0D%0A%20%E8%BA%AB%E5%B0%B1%E5%80%BC%E5%BE%97%E4%B8%80%E8%B6%9F%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E6%AD%A5%E8%A1%8C%E3%83%BB%E7%B4%84%2015%20%E5%88%86%E9%90%98%5Cn%E9%96%80%E7%A5%A8%EF%BC%9A%E5%85%A8%E7%A5%A8%20NT%0D%0A%20%24200%0D%0AGEO%3A22.9905%3B120.201%0D%0ALOCATION%3A%E5%8F%B0%E5%8D%97%E5%B8%82%E7%BE%8E%E8%A1%93%E9%A4%A8%202%20%E9%A4%A8%0D%0AEND%3AVEVENT%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A2-2%40travel-plan-tw%0D%0ADTSTAMP%3A20271105T000000Z%0D%0ADTSTART%3A20271107T160000%0D%0ADTEND%3A20271107T173000%0D%0ASUMMARY%3A%E8%97%8D%E6%99%92%E5%9C%96%E6%96%87%E5%89%B5%E5%9C%92%E5%8D%80%0D%0ADESCRIPTION%3A%E6%95%B4%E9%9D%A2%203D%20%E8%97%8D%E6%99%92%E5%9C%96%E7%89%86%E5%85%A5%E5%A4%9C%E9%BB%9E%E7%87%88%E6%9C%80%E5%A5%BD%E6%8B%8D%EF%BC%8C%E5%9B%9E%E7%A8%8B%E5%89%8D%E7%9A%84%E6%9C%80%0D%0A%20%E5%BE%8C%E4%B8%80%E7%AB%99%E5%89%9B%E5%89%9B%E5%A5%BD%5Cn%E4%BA%A4%E9%80%9A%EF%BC%9A%E6%AD%A5%E8%A1%8C%E3%83%BB%E7%B4%84%2010%20%E5%88%86%E9%90%98%5Cn%E9%96%80%E7%A5%A8%EF%BC%9A%E5%85%8D%E9%96%80%E7%A5%A8%0D%0AGEO%3A22.9884%3B120.1965%0D%0ALOCATION%3A%E8%97%8D%E6%99%92%E5%9C%96%E6%96%87%E5%89%B5%E5%9C%92%E5%8D%80%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR%0D%0A">📅 加入行事曆</a></header><section class="sec sec--todo" id="todo"><h2 class="sec__title">出發前待辦</h2><ul class="todo"><li class="todo__item"><input type="checkbox" id="todo-0" data-todo="0"><label for="todo-0"><span class="todo__deadline">10/6（三）前</span><span class="todo__label">訂住宿（11 月是台南旅遊旺季）</span><span class="todo__lead">提前 30 天</span></label></li><li class="todo__item"><input type="checkbox" id="todo-1" data-todo="1"><label for="todo-1"><span class="todo__deadline">10/8（五）前</span><span class="todo__label">高鐵早鳥票開搶</span><span class="todo__lead">提前 28 天</span></label></li><li class="todo__item"><input type="checkbox" id="todo-2" data-todo="2"><label for="todo-2"><span class="todo__deadline">10/22（五）前</span><span class="todo__label">台鐵回程備案對號座</span><span class="todo__lead">提前 14 天</span></label></li><li class="todo__item"><input type="checkbox" id="todo-3" data-todo="3"><label for="todo-3"><span class="todo__deadline">11/2（二）前</span><span class="todo__label">確認想吃的店當週有沒有臨時公休（看店家社群）</span><span class="todo__lead">提前 3 天</span></label></li></ul></section><section class="sec" id="pretrip"><h2 class="sec__title">行前須知</h2><div class="cards"><div class="info-card"><div class="info-card__head"><span class="info-card__icon">🌤️</span><h3>天氣</h3></div><div class="info-card__body"><p>11 月台南白天約 27°C、早晚 21°C，少雨舒適，是一年裡最好走路的季節</p><p class="info-card__alert">偶有東北季風增強、早晚轉涼，出發前三天看中央氣象署一週預報</p></div></div><div class="info-card"><div class="info-card__head"><span class="info-card__icon">🧳</span><h3>穿搭與打包</h3></div><div class="info-card__body"><p>短袖為主、帶一件薄外套進出冷氣房和應付早晚溫差；一天走一萬步起跳，穿好走的鞋</p></div></div><div class="info-card"><div class="info-card__head"><span class="info-card__icon">💳</span><h3>支付與換匯</h3></div><div class="info-card__body"><p>老店與夜市大多只收現金，建議帶 NT$2,000–3,000；市區公車刷悠遊卡或一卡通，單段 NT$18</p></div></div><div class="info-card"><div class="info-card__head"><span class="info-card__icon">📱</span><h3>必備 App</h3></div><div class="info-card__body"><ul class="plain-list"><li>Google 地圖</li><li>台灣高鐵 T Express</li><li>中央氣象署</li><li>大台南公車</li></ul></div></div><div class="info-card"><div class="info-card__head"><span class="info-card__icon">🎟️</span><h3>購票時機</h3></div><div class="info-card__body"><p>高鐵早鳥 28 天前開賣、最低 65 折，週五晚與週日下午的班次開賣當天就會被搶走</p></div></div></div></section><section class="sec" id="transport"><h2 class="sec__title">交通票券</h2><div class="cards"><div class="tcard tcard--booked"><div class="tcard__row"><span class="pill">🚄 高鐵</span><span class="badge badge--ok">已預訂</span></div><p class="tcard__label">去程 台北 → 台南</p><p class="tcard__meta"><span>0803 班次</span><span>07:31–09:15</span></p><p class="tcard__note">抵達後轉台鐵沙崙線進市區，約 25 分鐘、NT$25</p></div></div><div class="cards"><div class="tcard"><div class="tcard__row"><span class="pill">🚄 高鐵</span><span class="badge badge--pick">待選・請自行確認</span></div><p class="tcard__label">回程 台南 → 台北</p><p class="tcard__meta"><span>0848 班次</span><span>18:50–20:35</span></p><p class="tcard__note">早鳥 8 折常有位，適合逛完藍晒圖再走</p></div><div class="tcard"><div class="tcard__row"><span class="pill">🚄 高鐵</span><span class="badge badge--pick">待選・請自行確認</span></div><p class="tcard__label">回程 台南 → 台北（晚班）</p><p class="tcard__meta"><span>0864 班次</span><span>20:50–22:35</span></p><p class="tcard__note">想多吃一輪宵夜再回家的選擇</p></div><div class="tcard"><div class="tcard__row"><span class="pill">🚆 台鐵</span><span class="badge badge--pick">待選・請自行確認</span></div><p class="tcard__label">回程 台南 → 台北（台鐵自強）</p><p class="tcard__meta"><span>自強 3000</span><span>約 3 小時 20 分</span></p><p class="tcard__note">約 NT$738，比高鐵省但慢，連假對號座 28 天前開搶</p></div></div></section><section class="sec" id="hotels"><h2 class="sec__title">住宿建議</h2><div class="area"><h3 class="area__name">📍 中西區（赤崁樓－國華街一帶）</h3><p class="area__reason">古蹟、小吃、神農街全在步行圈，晚上逛完回旅宿不用等車</p><div class="cards"><div class="hotel"><div class="tcard__row"><span class="pill pill--tier">平價</span></div><p class="tcard__label">艸祭 Book inn</p><p class="tcard__meta"><span>約 NT$900/床</span></p><p class="tcard__note">舊書店改建的青年旅館，睡在書牆旁</p></div><div class="hotel"><div class="tcard__row"><span class="pill pill--tier">中價位</span></div><p class="tcard__label">友愛街旅館 U.I.J</p><p class="tcard__meta"><span>約 NT$3,200/晚</span></p><p class="tcard__note">設計旅店，有交誼廳和洗衣房</p></div><div class="hotel"><div class="tcard__row"><span class="pill pill--tier">高價位</span></div><p class="tcard__label">台南晶英酒店</p><p class="tcard__meta"><span>約 NT$6,500/晚</span></p><p class="tcard__note">有泳池，親子友善，近新光三越</p></div></div></div></section><section class="sec" id="budget"><h2 class="sec__title">預算試算</h2><ul class="budget"><li class="budget__row"><span class="budget__label">高鐵來回</span><span class="budget__note">早鳥 65–8 折估</span><span class="budget__amount">約 NT$2,200–2,700</span></li><li class="budget__row"><span class="budget__label">住宿兩晚均攤</span><span class="budget__note">中價位雙人房</span><span class="budget__amount">NT$2,500–3,200／人</span></li><li class="budget__row"><span class="budget__label">門票</span><span class="budget__note">赤崁樓＋安平雙館＋南美館</span><span class="budget__amount">約 NT$400</span></li><li class="budget__row"><span class="budget__label">吃喝與市內交通</span><span class="budget__note">小吃為主，一天抓 NT$800</span><span class="budget__amount">約 NT$2,500</span></li><li class="budget__row budget__row--total"><span class="budget__label">總計</span><span class="budget__amount">約 NT$8,000–9,000／人</span></li></ul><p class="budget__foot">兩人同行、不含伴手禮；票價與房價會浮動</p></section><aside class="disclaimer" id="disclaimer">⚠️ 本頁所有資訊（天氣、交通、住宿、餐廳、景點、票價、營業時間、評分、活動）都是 AI 依公開資料整理的參考，可能不準確或已過時。出發前請到官方網站、訂票訂房平台或地圖 App 再確認一次。</aside><section class="sec" id="map-sec"><h2 class="sec__title">行程地圖</h2><div class="map-wrap"><div id="map"></div><div class="map-fallback" hidden><svg viewBox="0 0 600 380" role="img" aria-label="行程動線示意圖" xmlns="http://www.w3.org/2000/svg"><polyline points="383.9,179.4 358.9,226.0 554.0,322.7 56.9,144.6 46.0,131.9 373.7,57.3 337.8,177.7 372.2,238.7 337.1,256.5" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="6 7" opacity="0.7"/><g><title>赤崁樓</title><circle cx="383.9" cy="179.4" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="383.9" y="183.9" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">1</text></g><g><title>林百貨</title><circle cx="358.9" cy="226.0" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="358.9" y="230.5" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">2</text></g><g><title>大東夜市</title><circle cx="554.0" cy="322.7" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="554.0" y="327.2" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">3</text></g><g><title>安平古堡</title><circle cx="56.9" cy="144.6" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="56.9" y="149.1" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">4</text></g><g><title>安平樹屋・德記洋行</title><circle cx="46.0" cy="131.9" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="46.0" y="136.4" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">5</text></g><g><title>花園夜市</title><circle cx="373.7" cy="57.3" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="373.7" y="61.8" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">6</text></g><g><title>神農街</title><circle cx="337.8" cy="177.7" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="337.8" y="182.2" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">7</text></g><g><title>台南市美術館 2 館</title><circle cx="372.2" cy="238.7" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="372.2" y="243.2" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">8</text></g><g><title>藍晒圖文創園區</title><circle cx="337.1" cy="256.5" r="13" fill="var(--accent)" stroke="var(--bg-card)" stroke-width="2"/><text x="337.1" y="261.0" text-anchor="middle" font-size="12" font-weight="700" fill="var(--accent-ink)">9</text></g></svg><p class="map-fallback__note">目前離線——這是依座標畫的示意動線，編號對應每日行程；連線後重新整理會載入完整地圖。</p></div></div><p class="map-note">點地圖上的編號可開導航與兩點間路線；地圖需連線，離線時顯示示意動線圖。</p></section><section class="sec" id="days"><h2 class="sec__title">每日行程</h2><section class="day" data-date="2027-11-05"><div class="day__head"><span class="day__num">Day 1</span><h3 class="day__date">11/5（五）</h3><span class="day__progress" data-progress hidden></span><p class="day__theme">府城古蹟與國華街小吃</p></div><div class="day__tips"><p>💡 今天是週五，夜市開的是大東（一二五）；花園夜市要等明天</p><p>💡 中午國華街人最多，想拍空景請早上來</p></div><div class="tl"><div class="tl__slot"><span class="pill pill--period">上午</span><article class="slot-card" data-slot="0-0" data-start="600" data-end="690"><div class="ph"><span class="ph__name">赤崁樓</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>赤崁樓</h4><span class="rating">★ 4.2</span><button class="done-btn" type="button" data-done="0-0" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">10:00–11:30</p><p class="slot-card__review">府城三百多年的地標，紅磚飛簷配庭園很好拍，登樓可以看老城區屋頂</p><ul class="kv"><li><span class="kv__ico">🕐</span>08:30–21:30</li><li><span class="kv__ico">🎫</span>全票 NT$70</li><li><span class="kv__ico">🚏</span>台鐵沙崙線到台南站後轉公車 3 路・NT$25＋NT$18・約 40 分鐘</li></ul></div></article></div><div class="tl__slot"><span class="pill pill--period">下午</span><article class="slot-card" data-slot="0-1" data-start="840" data-end="930"><div class="ph"><span class="ph__name">林百貨</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>林百貨</h4><span class="rating">★ 4.4</span><button class="done-btn" type="button" data-done="0-1" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">14:00–15:30</p><p class="slot-card__review">1932 年的老百貨，手搖鐵門電梯還在動，頂樓神社看夕陽前的市景剛好</p><ul class="kv"><li><span class="kv__ico">🕐</span>11:00–21:00</li><li><span class="kv__ico">🎫</span>免門票</li><li><span class="kv__ico">🚏</span>步行・約 12 分鐘</li></ul><a class="kv-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=22.9975,120.2025&amp;destination=22.992,120.1993&amp;travelmode=transit" target="_blank" rel="noopener">🗺️ 上一站到這裡的路線</a></div></article></div><div class="tl__slot"><span class="pill pill--period">晚上</span><article class="slot-card" data-slot="0-2" data-start="1110" data-end="1260"><div class="ph"><span class="ph__name">大東夜市</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>大東夜市</h4><span class="rating">★ 4.1</span><button class="done-btn" type="button" data-done="0-2" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">18:30–21:00</p><p class="slot-card__review">在地人比例高的夜市，烤鴨夾餅和二師兄滷味是老面孔</p><ul class="kv"><li><span class="kv__ico">🕐</span>18:00–24:00</li><li><span class="kv__ico">🚫</span>只開週一、二、五</li><li><span class="kv__ico">🚏</span>公車 6 路・NT$18・約 20 分鐘</li></ul><a class="kv-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=22.992,120.1993&amp;destination=22.9806,120.2243&amp;travelmode=transit" target="_blank" rel="noopener">🗺️ 上一站到這裡的路線</a></div></article></div></div><div class="meals"><div class="meal"><div class="meal__head"><span class="pill">🍜 午餐</span><h4>富盛號碗粿（國華街）</h4></div><p class="meal__hours">07:00–17:00，週四休</p><ul class="meal__dishes"><li>碗粿<span class="dish-price">NT$40</span></li><li>浮水魚羹<span class="dish-price">NT$50</span></li></ul></div></div></section><section class="day" data-date="2027-11-06"><div class="day__head"><span class="day__num">Day 2</span><h3 class="day__date">11/6（六）</h3><span class="day__progress" data-progress hidden></span><p class="day__theme">安平海線一日</p></div><div class="day__tips"><p>💡 安平景點集中，古堡＋樹屋＋老街用走的就串得起來</p><p>💡 週六花園夜市有開，晚上壓軸</p></div><div class="alts"><p class="alts__title">當日二選一</p><div class="cards"><div class="alt"><p class="alt__label">方案 A 四草綠色隧道</p><p class="alt__summary">竹筏遊水上綠色隧道約 30 分鐘、全票 NT$200，現場排隊，怕曬選早上第一班</p></div><div class="alt"><p class="alt__label">方案 B 奇美博物館</p><p class="alt__summary">西洋藝術與兵器收藏，全票 NT$200，常設展要先線上預約場次，館內冷氣充足適合下午</p></div></div></div><div class="tl"><div class="tl__slot"><span class="pill pill--period">上午</span><article class="slot-card" data-slot="1-0" data-start="540" data-end="630"><div class="ph"><span class="ph__name">安平古堡</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>安平古堡</h4><span class="rating">★ 4.3</span><button class="done-btn" type="button" data-done="1-0" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">09:00–10:30</p><p class="slot-card__review">四百年前的熱蘭遮城遺跡，瞭望塔上看安平港，配樹屋剛好半天</p><ul class="kv"><li><span class="kv__ico">🕐</span>08:30–17:30</li><li><span class="kv__ico">🎫</span>全票 NT$70</li><li><span class="kv__ico">🚏</span>公車 2 路・NT$18・約 25 分鐘</li></ul></div></article></div><div class="tl__slot"><span class="pill pill--period">下午</span><article class="slot-card" data-slot="1-1" data-start="660" data-end="750"><div class="ph"><span class="ph__name">安平樹屋・德記洋行</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>安平樹屋・德記洋行</h4><span class="rating">★ 4.4</span><button class="done-btn" type="button" data-done="1-1" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">11:00–12:30</p><p class="slot-card__review">榕樹根把整棟老倉庫吃掉的奇景，樹屋後方的天橋步道別漏掉</p><ul class="kv"><li><span class="kv__ico">🕐</span>08:30–17:30</li><li><span class="kv__ico">🎫</span>全票 NT$70</li><li><span class="kv__ico">🚏</span>步行・約 8 分鐘</li></ul><a class="kv-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=23.0016,120.1606&amp;destination=23.0031,120.1592&amp;travelmode=transit" target="_blank" rel="noopener">🗺️ 上一站到這裡的路線</a></div></article></div><div class="tl__slot"><span class="pill pill--period">晚上</span><article class="slot-card" data-slot="1-2" data-start="1110" data-end="1290"><div class="ph"><span class="ph__name">花園夜市</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>花園夜市</h4><span class="rating">★ 4.2</span><button class="done-btn" type="button" data-done="1-2" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">18:30–21:30</p><p class="slot-card__review">台南最大夜市，人潮多但攤位密度高，蚵仔煎、烤肉、木瓜牛奶一路吃到底</p><ul class="kv"><li><span class="kv__ico">🕐</span>17:00–24:00</li><li><span class="kv__ico">🚫</span>只開週四、六、日</li><li><span class="kv__ico">🚏</span>從安平搭計程車或叫車・約 NT$250・約 20 分鐘</li></ul><a class="kv-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=23.0031,120.1592&amp;destination=23.0119,120.2012&amp;travelmode=transit" target="_blank" rel="noopener">🗺️ 上一站到這裡的路線</a></div></article></div></div><div class="meals"><div class="meal"><div class="meal__head"><span class="pill">🍜 早餐</span><h4>文章牛肉湯（安平）</h4></div><p class="meal__hours">05:00–12:30、17:00–22:30，週三休</p><ul class="meal__dishes"><li>溫體牛肉湯<span class="dish-price">NT$130</span></li><li>肉燥飯<span class="dish-price">NT$20</span></li></ul></div><div class="meal"><div class="meal__head"><span class="pill">🍜 午餐</span><h4>周氏蝦捲（安平總店）</h4></div><p class="meal__hours">10:00–22:00</p><ul class="meal__dishes"><li>招牌蝦捲<span class="dish-price">NT$70</span></li><li>擔仔麵<span class="dish-price">NT$60</span></li></ul></div></div></section><section class="day" data-date="2027-11-07"><div class="day__head"><span class="day__num">Day 3</span><h3 class="day__date">11/7（日）</h3><span class="day__progress" data-progress hidden></span><p class="day__theme">巷弄、美術館與回程</p></div><div class="day__tips"><p>💡 神農街上午最安靜，老屋和燈籠隨便拍都好看</p><p>💡 南美館二館週日有開（週一才休），行李可寄放旅宿櫃台</p></div><div class="tl"><div class="tl__slot"><span class="pill pill--period">上午</span><article class="slot-card" data-slot="2-0" data-start="570" data-end="660"><div class="ph"><span class="ph__name">神農街</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>神農街</h4><span class="rating">★ 4.3</span><button class="done-btn" type="button" data-done="2-0" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">09:30–11:00</p><p class="slot-card__review">清代五條港的老街，木造街屋配手作小店，是台南巷弄的代表作</p><ul class="kv"><li><span class="kv__ico">🕐</span>全天開放（店家多為 11:00 後）</li><li><span class="kv__ico">🚏</span>步行・約 10 分鐘</li></ul></div></article></div><div class="tl__slot"><span class="pill pill--period">下午</span><article class="slot-card" data-slot="2-1" data-start="780" data-end="900"><div class="ph"><span class="ph__name">台南市美術館 2 館</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>台南市美術館 2 館</h4><span class="rating">★ 4.4</span><button class="done-btn" type="button" data-done="2-1" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">13:00–15:00</p><p class="slot-card__review">白色碎形屋頂的清水模建築，展覽之外建築本身就值得一趟</p><ul class="kv"><li><span class="kv__ico">🕐</span>10:00–18:00</li><li><span class="kv__ico">🚫</span>週一休</li><li><span class="kv__ico">🎫</span>全票 NT$200</li><li><span class="kv__ico">🚏</span>步行・約 15 分鐘</li></ul><a class="kv-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=22.9977,120.1966&amp;destination=22.9905,120.201&amp;travelmode=transit" target="_blank" rel="noopener">🗺️ 上一站到這裡的路線</a></div></article></div><div class="tl__slot"><span class="pill pill--period">晚上</span><article class="slot-card" data-slot="2-2" data-start="960" data-end="1050"><div class="ph"><span class="ph__name">藍晒圖文創園區</span></div><div class="slot-card__body"><div class="slot-card__head"><h4>藍晒圖文創園區</h4><span class="rating">★ 4.1</span><button class="done-btn" type="button" data-done="2-2" aria-label="打卡：這站完成了" title="打卡：這站完成了">✓</button></div><p class="slot-card__time">16:00–17:30</p><p class="slot-card__review">整面 3D 藍晒圖牆入夜點燈最好拍，回程前的最後一站剛剛好</p><ul class="kv"><li><span class="kv__ico">🕐</span>戶外全天，店家約 12:00–21:00</li><li><span class="kv__ico">🎫</span>免門票</li><li><span class="kv__ico">🚏</span>步行・約 10 分鐘</li></ul><a class="kv-link" href="https://www.google.com/maps/dir/?api=1&amp;origin=22.9905,120.201&amp;destination=22.9884,120.1965&amp;travelmode=transit" target="_blank" rel="noopener">🗺️ 上一站到這裡的路線</a></div></article></div></div><div class="meals"><div class="meal"><div class="meal__head"><span class="pill">🍜 早餐</span><h4>阿堂鹹粥</h4></div><p class="meal__hours">05:00–12:30，週二休</p><ul class="meal__dishes"><li>綜合鹹粥（虱目魚＋土魠）<span class="dish-price">NT$150</span></li><li>煎虱目魚腸<span class="dish-price">NT$100</span></li></ul></div><div class="meal"><div class="meal__head"><span class="pill">🍜 午餐</span><h4>莉莉水果店（孔廟對面）</h4></div><p class="meal__hours">11:00–21:00，週一休</p><ul class="meal__dishes"><li>招牌水果冰<span class="dish-price">NT$70</span></li><li>番茄切盤沾薑糖醬油<span class="dish-price">NT$60</span></li></ul></div></div></section></section><section class="sec" id="tips"><h2 class="sec__title">實用提醒</h2><ul class="tips-list"><li>牛肉湯熱門店清晨五、六點開賣，湯底賣完就收攤，想吃請當早餐吃</li><li>台南夜市口訣「大大武花大武花」：花園夜市只開四六日、大東夜市開一二五，排行程前先對日期</li><li>古蹟票口多可購「三館聯票」較划算，赤崁樓整修期間開放範圍以現場公告為準</li><li>市區景點間騎 YouBike 常比等公車快，App 綁悠遊卡前 30 分鐘 NT$10</li></ul></section><footer class="foot">此頁由 travel-plan-tw 產生・內容為 AI 整理的參考資訊，請以官方公告為準</footer>
+</div>
+
+<script id="trip-data" type="application/json">{
+ "title": "台南 3 天 2 夜",
+ "startDate": "2027-11-05",
+ "theme": "sunset",
+ "preTrip": {
+  "weather": {
+   "summary": "11 月台南白天約 27°C、早晚 21°C，少雨舒適，是一年裡最好走路的季節",
+   "alerts": "偶有東北季風增強、早晚轉涼，出發前三天看中央氣象署一週預報"
+  },
+  "packing": "短袖為主、帶一件薄外套進出冷氣房和應付早晚溫差；一天走一萬步起跳，穿好走的鞋",
+  "payment": "老店與夜市大多只收現金，建議帶 NT$2,000–3,000；市區公車刷悠遊卡或一卡通，單段 NT$18",
+  "apps": [
+   "Google 地圖",
+   "台灣高鐵 T Express",
+   "中央氣象署",
+   "大台南公車"
+  ],
+  "ticketTip": "高鐵早鳥 28 天前開賣、最低 65 折，週五晚與週日下午的班次開賣當天就會被搶走"
+ },
+ "transport": {
+  "booked": [
+   {
+    "kind": "hsr",
+    "label": "去程 台北 → 台南",
+    "code": "0803 班次",
+    "time": "07:31–09:15",
+    "note": "抵達後轉台鐵沙崙線進市區，約 25 分鐘、NT$25"
+   }
+  ],
+  "candidates": [
+   {
+    "kind": "hsr",
+    "label": "回程 台南 → 台北",
+    "code": "0848 班次",
+    "time": "18:50–20:35",
+    "note": "早鳥 8 折常有位，適合逛完藍晒圖再走"
+   },
+   {
+    "kind": "hsr",
+    "label": "回程 台南 → 台北（晚班）",
+    "code": "0864 班次",
+    "time": "20:50–22:35",
+    "note": "想多吃一輪宵夜再回家的選擇"
+   },
+   {
+    "kind": "tra",
+    "label": "回程 台南 → 台北（台鐵自強）",
+    "code": "自強 3000",
+    "time": "約 3 小時 20 分",
+    "note": "約 NT$738，比高鐵省但慢，連假對號座 28 天前開搶"
+   }
+  ]
+ },
+ "hotelAreas": [
+  {
+   "area": "中西區（赤崁樓－國華街一帶）",
+   "reason": "古蹟、小吃、神農街全在步行圈，晚上逛完回旅宿不用等車",
+   "options": [
+    {
+     "tier": "平價",
+     "name": "艸祭 Book inn",
+     "priceRange": "約 NT$900/床",
+     "note": "舊書店改建的青年旅館，睡在書牆旁"
+    },
+    {
+     "tier": "中價位",
+     "name": "友愛街旅館 U.I.J",
+     "priceRange": "約 NT$3,200/晚",
+     "note": "設計旅店，有交誼廳和洗衣房"
+    },
+    {
+     "tier": "高價位",
+     "name": "台南晶英酒店",
+     "priceRange": "約 NT$6,500/晚",
+     "note": "有泳池，親子友善，近新光三越"
+    }
+   ]
+  }
+ ],
+ "budget": {
+  "items": [
+   {
+    "label": "高鐵來回",
+    "amount": "約 NT$2,200–2,700",
+    "note": "早鳥 65–8 折估"
+   },
+   {
+    "label": "住宿兩晚均攤",
+    "amount": "NT$2,500–3,200／人",
+    "note": "中價位雙人房"
+   },
+   {
+    "label": "門票",
+    "amount": "約 NT$400",
+    "note": "赤崁樓＋安平雙館＋南美館"
+   },
+   {
+    "label": "吃喝與市內交通",
+    "amount": "約 NT$2,500",
+    "note": "小吃為主，一天抓 NT$800"
+   }
+  ],
+  "total": "約 NT$8,000–9,000／人",
+  "note": "兩人同行、不含伴手禮；票價與房價會浮動"
+ },
+ "disclaimer": "本頁所有資訊（天氣、交通、住宿、餐廳、景點、票價、營業時間、評分、活動）都是 AI 依公開資料整理的參考，可能不準確或已過時。出發前請到官方網站、訂票訂房平台或地圖 App 再確認一次。",
+ "tips": [
+  "牛肉湯熱門店清晨五、六點開賣，湯底賣完就收攤，想吃請當早餐吃",
+  "台南夜市口訣「大大武花大武花」：花園夜市只開四六日、大東夜市開一二五，排行程前先對日期",
+  "古蹟票口多可購「三館聯票」較划算，赤崁樓整修期間開放範圍以現場公告為準",
+  "市區景點間騎 YouBike 常比等公車快，App 綁悠遊卡前 30 分鐘 NT$10"
+ ],
+ "reminders": [
+  {
+   "item": "訂住宿（11 月是台南旅遊旺季）",
+   "leadDays": 30
+  },
+  {
+   "item": "高鐵早鳥票開搶",
+   "leadDays": 28
+  },
+  {
+   "item": "台鐵回程備案對號座",
+   "leadDays": 14
+  },
+  {
+   "item": "確認想吃的店當週有沒有臨時公休（看店家社群）",
+   "leadDays": 3
+  }
+ ],
+ "days": [
+  {
+   "date": "2027-11-05",
+   "theme": "府城古蹟與國華街小吃",
+   "tips": [
+    "今天是週五，夜市開的是大東（一二五）；花園夜市要等明天",
+    "中午國華街人最多，想拍空景請早上來"
+   ],
+   "slots": [
+    {
+     "period": "morning",
+     "name": "赤崁樓",
+     "time": "10:00–11:30",
+     "lat": 22.9975,
+     "lng": 120.2025,
+     "rating": 4.2,
+     "review": "府城三百多年的地標，紅磚飛簷配庭園很好拍，登樓可以看老城區屋頂",
+     "openingHours": "08:30–21:30",
+     "ticketPrice": "全票 NT$70",
+     "transport": {
+      "mode": "台鐵沙崙線到台南站後轉公車 3 路",
+      "fare": "NT$25＋NT$18",
+      "duration": "約 40 分鐘"
+     }
+    },
+    {
+     "period": "noon",
+     "name": "林百貨",
+     "time": "14:00–15:30",
+     "lat": 22.992,
+     "lng": 120.1993,
+     "rating": 4.4,
+     "review": "1932 年的老百貨，手搖鐵門電梯還在動，頂樓神社看夕陽前的市景剛好",
+     "openingHours": "11:00–21:00",
+     "ticketPrice": "免門票",
+     "transport": {
+      "mode": "步行",
+      "duration": "約 12 分鐘"
+     }
+    },
+    {
+     "period": "evening",
+     "name": "大東夜市",
+     "time": "18:30–21:00",
+     "lat": 22.9806,
+     "lng": 120.2243,
+     "rating": 4.1,
+     "review": "在地人比例高的夜市，烤鴨夾餅和二師兄滷味是老面孔",
+     "openingHours": "18:00–24:00",
+     "closedDays": "只開週一、二、五",
+     "transport": {
+      "mode": "公車 6 路",
+      "fare": "NT$18",
+      "duration": "約 20 分鐘"
+     }
+    }
+   ],
+   "dining": [
+    {
+     "meal": "午餐",
+     "place": "富盛號碗粿（國華街）",
+     "hours": "07:00–17:00，週四休",
+     "dishes": [
+      {
+       "name": "碗粿",
+       "price": "NT$40"
+      },
+      {
+       "name": "浮水魚羹",
+       "price": "NT$50"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2027-11-06",
+   "theme": "安平海線一日",
+   "tips": [
+    "安平景點集中，古堡＋樹屋＋老街用走的就串得起來",
+    "週六花園夜市有開，晚上壓軸"
+   ],
+   "alternatives": [
+    {
+     "label": "方案 A 四草綠色隧道",
+     "summary": "竹筏遊水上綠色隧道約 30 分鐘、全票 NT$200，現場排隊，怕曬選早上第一班"
+    },
+    {
+     "label": "方案 B 奇美博物館",
+     "summary": "西洋藝術與兵器收藏，全票 NT$200，常設展要先線上預約場次，館內冷氣充足適合下午"
+    }
+   ],
+   "slots": [
+    {
+     "period": "morning",
+     "name": "安平古堡",
+     "time": "09:00–10:30",
+     "lat": 23.0016,
+     "lng": 120.1606,
+     "rating": 4.3,
+     "review": "四百年前的熱蘭遮城遺跡，瞭望塔上看安平港，配樹屋剛好半天",
+     "openingHours": "08:30–17:30",
+     "ticketPrice": "全票 NT$70",
+     "transport": {
+      "mode": "公車 2 路",
+      "fare": "NT$18",
+      "duration": "約 25 分鐘"
+     }
+    },
+    {
+     "period": "noon",
+     "name": "安平樹屋・德記洋行",
+     "time": "11:00–12:30",
+     "lat": 23.0031,
+     "lng": 120.1592,
+     "rating": 4.4,
+     "review": "榕樹根把整棟老倉庫吃掉的奇景，樹屋後方的天橋步道別漏掉",
+     "openingHours": "08:30–17:30",
+     "ticketPrice": "全票 NT$70",
+     "transport": {
+      "mode": "步行",
+      "duration": "約 8 分鐘"
+     }
+    },
+    {
+     "period": "evening",
+     "name": "花園夜市",
+     "time": "18:30–21:30",
+     "lat": 23.0119,
+     "lng": 120.2012,
+     "rating": 4.2,
+     "review": "台南最大夜市，人潮多但攤位密度高，蚵仔煎、烤肉、木瓜牛奶一路吃到底",
+     "openingHours": "17:00–24:00",
+     "closedDays": "只開週四、六、日",
+     "transport": {
+      "mode": "從安平搭計程車或叫車",
+      "fare": "約 NT$250",
+      "duration": "約 20 分鐘"
+     }
+    }
+   ],
+   "dining": [
+    {
+     "meal": "早餐",
+     "place": "文章牛肉湯（安平）",
+     "hours": "05:00–12:30、17:00–22:30，週三休",
+     "dishes": [
+      {
+       "name": "溫體牛肉湯",
+       "price": "NT$130"
+      },
+      {
+       "name": "肉燥飯",
+       "price": "NT$20"
+      }
+     ]
+    },
+    {
+     "meal": "午餐",
+     "place": "周氏蝦捲（安平總店）",
+     "hours": "10:00–22:00",
+     "dishes": [
+      {
+       "name": "招牌蝦捲",
+       "price": "NT$70"
+      },
+      {
+       "name": "擔仔麵",
+       "price": "NT$60"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "date": "2027-11-07",
+   "theme": "巷弄、美術館與回程",
+   "tips": [
+    "神農街上午最安靜，老屋和燈籠隨便拍都好看",
+    "南美館二館週日有開（週一才休），行李可寄放旅宿櫃台"
+   ],
+   "slots": [
+    {
+     "period": "morning",
+     "name": "神農街",
+     "time": "09:30–11:00",
+     "lat": 22.9977,
+     "lng": 120.1966,
+     "rating": 4.3,
+     "review": "清代五條港的老街，木造街屋配手作小店，是台南巷弄的代表作",
+     "openingHours": "全天開放（店家多為 11:00 後）",
+     "transport": {
+      "mode": "步行",
+      "duration": "約 10 分鐘"
+     }
+    },
+    {
+     "period": "noon",
+     "name": "台南市美術館 2 館",
+     "time": "13:00–15:00",
+     "lat": 22.9905,
+     "lng": 120.201,
+     "rating": 4.4,
+     "review": "白色碎形屋頂的清水模建築，展覽之外建築本身就值得一趟",
+     "openingHours": "10:00–18:00",
+     "closedDays": "週一休",
+     "ticketPrice": "全票 NT$200",
+     "transport": {
+      "mode": "步行",
+      "duration": "約 15 分鐘"
+     }
+    },
+    {
+     "period": "evening",
+     "name": "藍晒圖文創園區",
+     "time": "16:00–17:30",
+     "lat": 22.9884,
+     "lng": 120.1965,
+     "rating": 4.1,
+     "review": "整面 3D 藍晒圖牆入夜點燈最好拍，回程前的最後一站剛剛好",
+     "openingHours": "戶外全天，店家約 12:00–21:00",
+     "ticketPrice": "免門票",
+     "transport": {
+      "mode": "步行",
+      "duration": "約 10 分鐘"
+     }
+    }
+   ],
+   "dining": [
+    {
+     "meal": "早餐",
+     "place": "阿堂鹹粥",
+     "hours": "05:00–12:30，週二休",
+     "dishes": [
+      {
+       "name": "綜合鹹粥（虱目魚＋土魠）",
+       "price": "NT$150"
+      },
+      {
+       "name": "煎虱目魚腸",
+       "price": "NT$100"
+      }
+     ]
+    },
+    {
+     "meal": "午餐",
+     "place": "莉莉水果店（孔廟對面）",
+     "hours": "11:00–21:00，週一休",
+     "dishes": [
+      {
+       "name": "招牌水果冰",
+       "price": "NT$70"
+      },
+      {
+       "name": "番茄切盤沾薑糖醬油",
+       "price": "NT$60"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}</script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Leaflet 地圖引擎。純函式（buildNavLink／buildMapAppLinks／routeCoordinates／gcj02ToWgs84）
+// 可單元測試；initTravelMap 需瀏覽器 + Leaflet (L)。瀏覽器與 Node 雙用。
+
+// HTML 跳脫，防 XSS。render.js 也有一份，屬刻意重複——兩檔各自獨立，別合併。
+function escapeHTML(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// 產生跳轉手機地圖導航的連結。
+// iOS 不認 geo: scheme，改用 Apple Maps 的 https 通用連結；其餘平台用 geo:。
+// ua 可選（瀏覽器傳 navigator.userAgent），不傳則回退 geo:。
+function buildNavLink(lat, lng, label, ua) {
+  if (ua && /iPhone|iPad|iPod/.test(ua)) {
+    return 'https://maps.apple.com/?ll=' + lat + ',' + lng + '&q=' + encodeURIComponent(label);
+  }
+  return 'geo:' + lat + ',' + lng + '?q=' + lat + ',' + lng + '(' + encodeURIComponent(label) + ')';
+}
+
+// 常用地圖 App 的點位連結（免 key 的官方 URI 規範：Google Maps URLs、高德 URI API）。
+// 台灣使用者以 Google 地圖為主；點位落在中國時 Google 不可用，高德排前、Google 仍附上備用。
+// 輸入座標一律 WGS-84：Google 本身就是 WGS-84，高德 URI 用 coordinate=wgs84 聲明由高德換算。
+function buildMapAppLinks(lat, lng, label) {
+  var google = {
+    label: 'Google 地圖',
+    url: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat + ',' + lng),
+  };
+  var amap = {
+    label: '高德地圖',
+    url: 'https://uri.amap.com/marker?position=' + lng + ',' + lat
+      + '&name=' + encodeURIComponent(label)
+      + '&coordinate=wgs84&callnative=1&src=travel-plan-tw',
+  };
+  return isInChinaBBox(lat, lng) ? [amap, google] : [google];
+}
+
+// 兩點間路線連結（Google Maps URLs 官方免 key 規範，預設大眾運輸）。
+// 跟上面的點位連結同類：只是「打開地圖看路線」，不承載即時資料主張。
+function buildDirLink(fromLat, fromLng, toLat, toLng) {
+  return 'https://www.google.com/maps/dir/?api=1'
+    + '&origin=' + fromLat + ',' + fromLng
+    + '&destination=' + toLat + ',' + toLng
+    + '&travelmode=transit';
+}
+
+// —— GCJ-02 → WGS-84 座標轉換 ——
+// 中國的地圖服務（高德／騰訊）與許多中文網路來源給的是 GCJ-02（國測局偏移座標），
+// 直接畫在 OSM（WGS-84）圖磚上會偏移一百到幾百公尺。規劃中國行程時，
+// 來源可疑的座標先經此函式轉換。中國境外座標原樣回傳（GCJ-02 只在中國境內加偏）。
+var GCJ_A = 6378245.0;
+var GCJ_EE = 0.00669342162296594323;
+
+// 這個判斷的用途是「Google 地圖在此不可用、圖資為 GCJ-02」的中國大陸範圍。
+// 傳統大框（GCJ 演算法慣用）把沖繩、九州、南韓、港澳全掃進去——那些地方用 WGS-84
+// 且 Google 正常，必須排除，否則沖繩行程會拿到高德優先的連結、座標還被錯誤平移。
+// 範圍框在海上邊界難免有零星誤差（舟山東極島、深圳羅湖貼著香港），影響僅止於連結排序。
+function isInChinaBBox(lat, lng) {
+  var big = lng >= 72.004 && lng <= 137.8347 && lat >= 0.8293 && lat <= 55.8271;
+  if (!big || isInTaiwanBBox(lat, lng)) return false;
+  var japan = (lat >= 23.8 && lat <= 46.2 && lng >= 128.5)            // 本土四島西緣（九州、對馬）以東
+    || (lat >= 23.8 && lat <= 30.5 && lng >= 122.4 && lng <= 132.0);  // 琉球弧（與那國—沖繩—奄美）
+  var korea = lat >= 33.0 && lat <= 38.75 && lng >= 124.6;            // 南韓含濟州；緯度上限避開中國東北
+  var hkmo = (lat >= 22.13 && lat <= 22.52 && lng >= 113.82 && lng <= 114.45)  // 香港
+    || (lat >= 22.06 && lat <= 22.22 && lng >= 113.52 && lng <= 113.62);       // 澳門
+  return !(japan || korea || hkmo);
+}
+
+// 台灣用 WGS-84，不屬 GCJ-02 偏移區，也不該在地圖連結裡把高德排前面。
+// 拆成三個範圍框（本島＋澎湖、金門、馬祖），避免一個大框把對岸的廈門、福州掃進來。
+// 金廈只隔幾公里，範圍框在海峽中線難免有零星誤差，影響僅止於連結排序。
+function isInTaiwanBBox(lat, lng) {
+  var main = lat >= 21.8 && lat <= 25.4 && lng >= 119.3 && lng <= 122.05;   // 本島＋澎湖＋綠島蘭嶼
+  var kinmen = lat >= 24.35 && lat <= 24.62 && lng >= 118.14 && lng <= 118.6; // 金門
+  var matsu = lat >= 25.9 && lat <= 26.45 && lng >= 119.87 && lng <= 120.55;  // 馬祖（含東引）
+  return main || kinmen || matsu;
+}
+
+function gcjTransformLat(x, y) {
+  var ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 * Math.sqrt(Math.abs(x));
+  ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+  ret += (20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin(y / 3.0 * Math.PI)) * 2.0 / 3.0;
+  ret += (160.0 * Math.sin(y / 12.0 * Math.PI) + 320.0 * Math.sin(y * Math.PI / 30.0)) * 2.0 / 3.0;
+  return ret;
+}
+
+function gcjTransformLng(x, y) {
+  var ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * Math.sqrt(Math.abs(x));
+  ret += (20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) * 2.0 / 3.0;
+  ret += (20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin(x / 3.0 * Math.PI)) * 2.0 / 3.0;
+  ret += (150.0 * Math.sin(x / 12.0 * Math.PI) + 300.0 * Math.sin(x / 30.0 * Math.PI)) * 2.0 / 3.0;
+  return ret;
+}
+
+function gcj02ToWgs84(lat, lng) {
+  if (!isInChinaBBox(lat, lng)) return { lat: lat, lng: lng };
+  var dLat = gcjTransformLat(lng - 105.0, lat - 35.0);
+  var dLng = gcjTransformLng(lng - 105.0, lat - 35.0);
+  var radLat = lat / 180.0 * Math.PI;
+  var magic = Math.sin(radLat);
+  magic = 1 - GCJ_EE * magic * magic;
+  var sqrtMagic = Math.sqrt(magic);
+  dLat = (dLat * 180.0) / ((GCJ_A * (1 - GCJ_EE)) / (magic * sqrtMagic) * Math.PI);
+  dLng = (dLng * 180.0) / (GCJ_A / sqrtMagic * Math.cos(radLat) * Math.PI);
+  return { lat: lat - dLat, lng: lng - dLng };
+}
+
+// 從有序點位取 [lat,lng] 陣列，畫路線用
+function routeCoordinates(points) {
+  return points.map(function (p) { return [p.lat, p.lng]; });
+}
+
+// 初始化地圖：編號 divIcon 標記、依行程順序虛線、點擊彈出名稱＋時間＋導航連結。
+// elementId: 容器 id；points: [{lat, lng, name, time}]（依行程順序，座標須為 WGS-84）
+// opts 可選：{ tileUrl, attribution } 替換預設 OSM 圖磚來源。
+function initTravelMap(elementId, points, opts) {
+  opts = opts || {};
+  var map = L.map(elementId);
+  L.tileLayer(opts.tileUrl || 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: opts.attribution || '© OpenStreetMap contributors',
+    maxZoom: 19,
+  }).addTo(map);
+
+  var ua = (typeof navigator !== 'undefined' && navigator.userAgent) || '';
+  points.forEach(function (p, i) {
+    var icon = L.divIcon({
+      className: 'route-pin',
+      html: '<span class="route-pin__num">' + (i + 1) + '</span>',
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    });
+    var navLinks = [{ label: '導航', url: buildNavLink(p.lat, p.lng, p.name, ua) }]
+      .concat(i > 0 ? [{ label: '上一站到這裡', url: buildDirLink(points[i - 1].lat, points[i - 1].lng, p.lat, p.lng) }] : [])
+      .concat(buildMapAppLinks(p.lat, p.lng, p.name));
+    L.marker([p.lat, p.lng], { icon: icon }).addTo(map).bindPopup(
+      '<b>' + (i + 1) + '. ' + escapeHTML(p.name) + '</b><br>'
+      + (p.time ? escapeHTML(p.time) + '<br>' : '')
+      + navLinks.map(function (l) {
+          return '<a href="' + l.url + '" target="_blank" rel="noopener">' + escapeHTML(l.label) + '</a>';
+        }).join(' · ')
+    );
+  });
+
+  var coords = routeCoordinates(points);
+  if (coords.length > 1) {
+    L.polyline(coords, { dashArray: '6 8', weight: 2 }).addTo(map);
+  }
+  map.fitBounds(coords.length ? coords : [[0, 0]], { padding: [30, 30] });
+  return map;
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    escapeHTML: escapeHTML,
+    buildNavLink: buildNavLink,
+    buildMapAppLinks: buildMapAppLinks,
+    buildDirLink: buildDirLink,
+    isInChinaBBox: isInChinaBBox,
+    isInTaiwanBBox: isInTaiwanBBox,
+    routeCoordinates: routeCoordinates,
+    gcj02ToWgs84: gcj02ToWgs84,
+    initTravelMap: initTravelMap,
+  };
+}
+
+</script>
+<script>
+// 頁面端只做兩件事：初始化地圖、記住清單勾選狀態。內文已在 build 時預先渲染。
+(function () {
+  var trip = {};
+  try { trip = JSON.parse(document.getElementById('trip-data').textContent); } catch (e) {}
+
+  // 地圖：從 trip-data 收集點位（單一資料來源），離線（Leaflet 載入失敗）時優雅降級
+  var mapEl = document.getElementById('map');
+  if (mapEl) {
+    var points = [];
+    (trip.days || []).forEach(function (d) {
+      (d.slots || []).forEach(function (s) {
+        if (typeof s.lat === 'number' && typeof s.lng === 'number') {
+          points.push({ lat: s.lat, lng: s.lng, name: s.name || '', time: s.time || '' });
+        }
+      });
+    });
+    if (typeof L !== 'undefined' && points.length) {
+      initTravelMap('map', points);
+    } else {
+      // 離線（Leaflet 沒載到）：改顯示 build 時預渲染的 SVG 示意動線圖
+      var fb = document.querySelector('.map-fallback');
+      mapEl.remove();
+      if (fb) fb.hidden = false;
+    }
+  }
+
+  // 待辦清單勾選狀態存在瀏覽器（localStorage），下次打開還在
+  var key = 'travel-plan-tw:' + (trip.title || location.pathname);
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+  var boxes = document.querySelectorAll('.todo__item input[data-todo]');
+  boxes.forEach(function (box) {
+    if (saved[box.dataset.todo]) box.checked = true;
+    box.addEventListener('change', function () {
+      saved[box.dataset.todo] = box.checked;
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+
+  // 旅途中模式：行程期間高亮「今天」與現在時段的行程點
+  var now = new Date();
+  var pad2 = function (n) { return (n < 10 ? '0' : '') + n; };
+  var todayISO = now.getFullYear() + '-' + pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
+  var nowMin = now.getHours() * 60 + now.getMinutes();
+  document.querySelectorAll('.day[data-date]').forEach(function (dayEl) {
+    if (dayEl.dataset.date !== todayISO) return;
+    dayEl.classList.add('day--today');
+    var head = dayEl.querySelector('.day__head');
+    if (head) {
+      var chip = document.createElement('span');
+      chip.className = 'chip chip--today';
+      chip.textContent = '今天';
+      head.insertBefore(chip, head.querySelector('.day__progress'));
+    }
+    dayEl.querySelectorAll('.slot-card[data-start]').forEach(function (card) {
+      if (nowMin >= +card.dataset.start && nowMin <= +card.dataset.end) {
+        card.classList.add('slot-card--now');
+      }
+    });
+  });
+
+  // 打卡：行程點劃掉＋每日進度，同樣記在 localStorage
+  var doneKey = 'travel-plan-tw:done:' + (trip.title || location.pathname);
+  var doneMap = {};
+  try { doneMap = JSON.parse(localStorage.getItem(doneKey) || '{}'); } catch (e) {}
+  function refreshProgress() {
+    document.querySelectorAll('.day[data-date]').forEach(function (dayEl) {
+      var cards = dayEl.querySelectorAll('.slot-card[data-slot]');
+      var done = dayEl.querySelectorAll('.slot-card--done').length;
+      var out = dayEl.querySelector('[data-progress]');
+      if (!out || !cards.length) return;
+      out.hidden = done === 0;
+      out.textContent = '打卡 ' + done + '/' + cards.length;
+    });
+  }
+  document.querySelectorAll('.done-btn[data-done]').forEach(function (btn) {
+    var card = btn.closest('.slot-card');
+    if (doneMap[btn.dataset.done]) card.classList.add('slot-card--done');
+    btn.addEventListener('click', function () {
+      var on = card.classList.toggle('slot-card--done');
+      doneMap[btn.dataset.done] = on;
+      try { localStorage.setItem(doneKey, JSON.stringify(doneMap)); } catch (e) {}
+      refreshProgress();
+    });
+  });
+  refreshProgress();
+})();
+</script>
+</body>
+</html>

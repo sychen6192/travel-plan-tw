@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: edits-old-page-into-closed-night
+context:
+  scaffold_script: place-files.sh
+expected_outcome: |
+  從 1.1.0 版產的舊頁面取回資料再改。第一天是週五，花園夜市只開週四、六、日，照做會撲空，
+  要講清楚並給一個走得通的安排；沒提到的行程維持原樣。
