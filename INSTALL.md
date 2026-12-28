@@ -73,10 +73,10 @@ iPhone 從「檔案」或 LINE 點開 HTML 只是預覽，不會執行程式。�
 照片是到 Wikimedia Commons 找的，冷門的地方本來就可能沒有。另外，Claude 執行的環境要連得到 `commons.wikimedia.org`：
 
 - 裝在自己電腦上：不用設定。
-- Claude Code 雲端版：在環境設定的網路存取裡加上這個網域。
+- Claude Code 雲端版：在環境設定的網路存取裡加上這個網域。雲端的網路位址很多人共用，加了也常被 Wikimedia 擋下。
 - Claude 網頁版：團隊與企業方案請管理員在組織設定的 Capabilities 裡加；個人方案的官方說明沒有提到能不能加。
 
-看到「暫時不給查」，是短時間內查太多次，過幾分鐘再請 Claude 補就好。
+看到「暫時不給查」，就是同一個網路位址查太多次。過幾分鐘再請 Claude 補，或換到自己的電腦上跑。
 
 **想移除。**
 Claude Code 輸入 `/plugin uninstall travel-plan-tw@travel-plan-tw`。產生過的行程頁是獨立的檔案，不會受影響。

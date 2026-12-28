@@ -132,9 +132,8 @@ test('授權標示：作者的完整要求留著，看不見的字元拿掉', as
   assert.strictEqual(hit.about, '安平古堡');
 });
 
-// 維基對沒附聯絡方式的程式一分鐘只給 10 次。這一題走真的連線程式，用本機的假代理接，不會連出去
-test('有設 HTTPS_PROXY 就走代理，被擋下會說是代理擋的；一分鐘最多查 10 次', async function (t) {
-  var naps = noNap(t), asked = [], server = require('node:http').createServer();
+test('有設 HTTPS_PROXY 就走代理，被擋下會說是代理擋的', async function (t) {
+  var asked = [], server = require('node:http').createServer();
   server.on('connect', function (req, socket) { asked.push(req.url); socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); });
   await new Promise(function (r) { server.listen(0, '127.0.0.1', r); });
   var old = process.env.HTTPS_PROXY;
@@ -142,11 +141,6 @@ test('有設 HTTPS_PROXY 就走代理，被擋下會說是代理擋的；一分�
   t.after(function () { server.close(); if (old === undefined) delete process.env.HTTPS_PROXY; else process.env.HTTPS_PROXY = old; });
   await assert.rejects(p.search('x'), /代理伺服器.*403/);
   assert.deepStrictEqual(asked, ['commons.wikimedia.org:443']);
-  for (var i = 0; i < 9; i++) await assert.rejects(p.search('x'), /403/);
-  assert.deepStrictEqual(naps, [], '前 10 次不用等');
-  await assert.rejects(p.search('x'), /403/);
-  assert.strictEqual(naps.length, 1);
-  assert.ok(naps[0] > 50 && naps[0] <= 60, '第 11 次要等第 1 次滿一分鐘，等了 ' + naps[0]);
 });
 
 test('fill 補授權、標出查無此檔；suggest 替沒照片的找候選', async function () {
@@ -176,7 +170,7 @@ test('fill 補授權、標出查無此檔；suggest 替沒照片的找候選', a
   assert.strictEqual((await p.fill(trip, f)).changed, 0, '再跑一次不會一直改檔案');
 });
 
-test('對外請求不帶任何使用者資料', async function () {
+test('對外請求只帶地名和這個專案的網址，不帶任何使用者資料', async function () {
   var f = api(function () { return {}; });
   var trip = { title: '王家出遊', destination: '台南', days: [{ date: '2026-10-10', stay: { name: '某旅館' }, slots: [{ name: '赤崁樓' }, { name: '林百貨', photo: 'File:A.jpg' }] }] };
   await p.fill(trip, f);
@@ -184,6 +178,6 @@ test('對外請求不帶任何使用者資料', async function () {
   assert.ok(f.calls.length >= 2);
   f.calls.forEach(function (c) {
     assert.doesNotMatch(decodeURIComponent(String(c.q)), /王家|某旅館|2026-10-10/);
-    assert.match(c.opts.headers['User-Agent'], /^[\w-]+\/[\d.]+ \(Node\.js\)$/);
+    assert.deepStrictEqual(c.opts.headers, { 'User-Agent': 'itinerary-photo-check/1.0 (https://github.com/sychen6192/travel-plan-tw)' });
   });
 });

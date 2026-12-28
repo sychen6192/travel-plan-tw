@@ -7,13 +7,9 @@ var http = require('http');
 var https = require('https');
 
 var API = 'https://commons.wikimedia.org/w/api.php';
-
-// 維基要自動程式在名稱裡附上聯絡方式（網址或信箱）。沒附的一分鐘只給查 10 次，附了有 200 次：
-// https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
-// 要放寬就填這個工具的專案網址；不要填使用者的資料
-var CONTACT = '';
-var AGENT = 'itinerary-photo-check/1.0 (' + (CONTACT || 'Node.js') + ')';
-var PER_MINUTE = CONTACT ? 200 : 10;
+// 維基要自動程式在名稱裡附上聯絡方式，沒附的額度只有二十分之一：https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
+// 放的是這個工具的專案網址，改作的人請換成自己的；不要放使用者的資料
+var AGENT = 'itinerary-photo-check/1.0 (https://github.com/sychen6192/travel-plan-tw)';
 
 // 維基只對固定幾種寬度預先做好縮圖，其他寬度會慢、甚至被擋。貼齊到不小於原本要求的那一級
 var WIDTHS = [330, 500, 960, 1280, 1920];
@@ -96,15 +92,8 @@ function viaProxy(proxy, url, opts) {
   });
 }
 
-var sent = []; // 每次查詢的時間，用來守住一分鐘的額度
-
-async function request(url, opts) {
-  var first = sent[sent.length - PER_MINUTE], wait = first ? (first + 60000 - Date.now()) / 1000 : 0;
-  if (wait > 3) console.log('（Wikimedia 一分鐘只給查 ' + PER_MINUTE + ' 次，等 ' + Math.ceil(wait) + ' 秒）');
-  if (wait > 0) await module.exports.nap(wait);
-  sent.push(Date.now());
+function request(url, opts) {
   var proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-  opts = Object.assign({ signal: AbortSignal.timeout(15000) }, opts);
   return proxy ? viaProxy(proxy, url, opts) : fetch(url, opts);
 }
 
@@ -113,13 +102,13 @@ function offline(why) {
   return Object.assign(new Error(what + why + '）'), { offline: true });
 }
 
-// 雲端環境大家共用網路位址，自己守住額度還是可能被請去旁邊等。至少等它說的秒數，而且每次加倍。
+// 雲端環境大家共用網路位址，查得再少也常被請去旁邊等。至少等它說的秒數，而且每次加倍。
 // 搜尋忙線時回的是 200 加一段 error，沒看就會誤以為這個地方沒有照片
 async function ask(url, fetcher) {
   for (var tries = 0; ; tries++) {
     var res, body, why;
     try {
-      res = await (fetcher || request)(url, { headers: { 'User-Agent': AGENT } });
+      res = await (fetcher || request)(url, { headers: { 'User-Agent': AGENT }, signal: AbortSignal.timeout(15000) });
       body = res.ok ? await res.json() : null;
     } catch (e) {
       throw offline(/Abort|Timeout/.test(e.name) ? '等了 15 秒沒回應' : (e.cause && (e.cause.code || e.cause.message)) || e.code || e.message);
