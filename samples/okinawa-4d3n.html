@@ -339,8 +339,9 @@ small { display: block; font-size: 14px; font-weight: 400; color: var(--text-dim
   }
   body { font-size: 11pt; }
   * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-  .nav, .links, .btn, .leg__go, .side__map, .day__route, .done-btn, .map-days, .map-note, .photo, .now, .skip { display: none !important; }
+  .nav, .links, .btn:not([href^="tel:"]), .leg__go, .side__map, .day__route, .done-btn, .map-days, .map-note, .photo, .now, .skip, .todo__left { display: none !important; }
   .hero { padding: 0 0 8px; } .hero::after { display: none; }
+  .btn[href^="tel:"] { min-height: 0; padding: 0; border: 0; } /* 紙本上最用得到的就是電話號碼 */
   .wrap, .trip { display: block; max-width: none; padding: 0; }
   .sec { margin-top: 24px; }
   .map-box { position: static; }

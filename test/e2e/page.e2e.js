@@ -95,6 +95,14 @@ test('範例頁', { concurrency: 4 }, async function (t) {
     assert.strictEqual(await page.locator('.js-only:visible').count(), 0);
   });
 
+  it('列印：電話號碼印得出來，按鈕、地圖連結、會過期的倒數不印', { net: { offline: true } }, async function (page) {
+    await page.emulateMedia({ media: 'print' });
+    var phones = tainan.trip.preTrip.emergency.map(function (e) { return e.phone; });
+    assert.deepStrictEqual((await page.locator('a[href^="tel:"]:visible').allInnerTexts()).map(function (s) { return s.trim(); }), phones);
+    assert.strictEqual(await page.locator('.btn:not([href^="tel:"]):visible, .side__map:visible, .todo__left:visible').count(), 0);
+    assert.ok(await page.locator('.map-sketch').isVisible());
+  });
+
   it('離線：待辦與打卡重新整理還在，按日篩選會淡化示意圖', { width: 375, net: { offline: true } }, async function (page) {
     await page.check('#todo-0');
     await page.locator('.done-btn').first().click();
