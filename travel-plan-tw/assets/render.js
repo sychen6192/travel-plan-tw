@@ -234,7 +234,7 @@ function renderMapSection(trip) {
     + days.map(function (d) { return '<button type="button" class="' + dayClass(d - 1) + '" data-day="' + d + '" aria-pressed="false">Day ' + d + '</button>'; }).join('') + '</div>';
   return '<div class="map-box" id="map-sec">' + filter
     + '<div class="map-wrap">' + renderRouteSvg(points) + '<div id="map"></div></div>'
-    + '<p class="map-note">依座標畫的示意圖，號碼跟下面的行程相同，點號碼跳到那一站。<span class="js-only">連上網路會換成可縮放的地圖。</span></p></div>';
+    + '<p class="map-note">依座標畫的示意圖，號碼跟行程裡的相同，點號碼跳到那一站。<span class="js-only">連上網路會換成可縮放的地圖。</span></p></div>';
 }
 
 // —— 行程點 ——
