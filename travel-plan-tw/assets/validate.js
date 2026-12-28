@@ -3,6 +3,7 @@
 // CLI：node validate.js <成品.html 或 trip.json>
 
 var parse = require('./parse.js');
+var clock = parse.clock;
 var schema = require('./schema.js');
 var map = require('./map.js');
 var ics = require('./ics.js');
@@ -17,10 +18,6 @@ function haversineKm(lat1, lng1, lat2, lng2) {
   var s1 = Math.sin(dLat / 2), s2 = Math.sin(dLng / 2);
   var a = s1 * s1 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * s2 * s2;
   return 2 * R * Math.asin(Math.sqrt(a));
-}
-
-function clock(min) {
-  return ('0' + Math.floor(min / 60) % 24).slice(-2) + ':' + ('0' + min % 60).slice(-2);
 }
 
 function hasCoord(s) { return typeof s.lat === 'number' && typeof s.lng === 'number'; }
@@ -70,8 +67,7 @@ function checkTrip(t, out, opts) {
   if (n && n !== days.length) out.warnings.push('標題寫 ' + n + ' 天，days 卻有 ' + days.length + ' 天');
   if (opts.today && t.startDate && t.startDate < opts.today) out.warnings.push('出發日 ' + t.startDate + ' 已經過了，確認年份沒寫錯');
 
-  var points = map.collectPoints(t);
-  var abroad = points.length && !points.every(function (p) { return map.isInTaiwanBBox(p.lat, p.lng); });
+  var abroad = map.isAbroad(map.collectPoints(t));
   if (abroad && !ics.timezoneOf(t, days[0]) && !out.errors.some(function (e) { return e.indexOf('IANA') !== -1; })) {
     out.warnings.push('出國行程沒寫 timezone，匯入行事曆的時間會差幾小時；補上當地的 IANA 時區，例如 "timezone": "Europe/Paris"');
   }
@@ -139,7 +135,14 @@ var PERIOD = { morning: [0, 780], noon: [630, 1110], evening: [960, 1800] };
 var MAX_KMH = { walking: 6, bicycling: 25, driving: 110, transit: 320 };
 
 function checkTimeline(t, out) {
-  var prev, ranges;
+  var prev, ranges, booked = (t.transport || {}).booked || [];
+  // 兩站中間搭了一段已訂的車或飛機，距離就跟這段交通方式無關
+  function rode(day, from, to) {
+    return booked.some(function (x) {
+      var go = x.date === day.date ? parse.parseStart(x.time) : null;
+      return go !== null && from && to && go >= from[0] && go <= to[0];
+    });
+  }
   eachSlot(t, function (s, at, day, si) {
     if (!si) { prev = null; ranges = parse.dayRanges(day.slots); }
     if (s.period && !PERIOD[s.period]) out.errors.push(at + ' period 要寫 morning、noon 或 evening，現在是「' + s.period + '」');
@@ -156,16 +159,17 @@ function checkTimeline(t, out) {
         var need = parse.parseDurationMinutes(tr.duration), gap = range[0] - prev.range[1];
         if (range[0] < prev.range[0]) out.errors.push(at + ' 時間 ' + s.time + ' 比前一個行程點還早，時間軸亂了');
         else if (prev.ends && gap < 0) out.warnings.push(at + ' 和上一站「' + prev.name + '」重疊 ' + -gap + ' 分鐘');
-        else if (prev.ends && need !== null && gap < need) out.warnings.push(at + ' 從上一站過來要 ' + need + ' 分鐘，中間只留了 ' + gap + ' 分鐘');
+        else if (prev.ends && need !== null && gap < need) out.warnings.push(at + ' 從' + (tr.from || '上一站') + '過來要 ' + need + ' 分鐘，離上一站結束只有 ' + gap + ' 分鐘');
       }
     }
 
-    if (prev && prev.coord && hasCoord(s)) {
+    var elsewhere = tr.from && prev && tr.from !== prev.name; // 從飯店、車站出發的，不是從上一站
+    if (prev && prev.coord && hasCoord(s) && !elsewhere && !rode(day, prev.range, range)) {
       var km = haversineKm(prev.coord.lat, prev.coord.lng, s.lat, s.lng);
       var how = map.travelModeOf(tr.mode), min = parse.parseDurationMinutes(tr.duration, true);
       var cant = how === 'walking' ? '走不到' : '到不了';
       if (how && min && km / (min / 60) > MAX_KMH[how]) {
-        out.warnings.push(at + ' 離上一站直線約 ' + km.toFixed(1) + ' 公里，寫' + tr.mode + ' ' + min + ' 分鐘' + cant + '，確認交通方式或座標');
+        out.warnings.push(at + ' 離上一站直線約 ' + km.toFixed(1) + ' 公里，寫' + tr.mode + ' ' + min + ' 分鐘' + cant + '，確認交通方式或座標；不是從上一站出發就補上 transport.from');
       } else if (how === 'walking' && !min && km > 2) {
         out.warnings.push(at + ' 離上一站直線約 ' + km.toFixed(1) + ' 公里，用走的有點遠');
       }
@@ -196,15 +200,40 @@ function checkDining(t, out) {
   });
 }
 
+// 已經訂好的班次動不了，行程要讓它：該出發了還排在逛，或還沒到就開始
+function checkRides(t, out) {
+  ((t.transport || {}).booked || []).forEach(function (x) {
+    var go = parse.parseStart(x.time), ride = parse.parseTimeRanges(x.time)[0];
+    if (go === null || x.kind === 'car') return;
+    var early = x.kind === 'flight' ? 60 : 0; // 飛機起飛前一小時還沒到機場，肯定來不及
+    eachSlot(t, function (s, at, day) {
+      var stop = day.date === x.date && parse.parseRange(s.time);
+      // 去程跨過換日線時，當地時間反而比起飛早，沒辦法這樣比
+      if (!stop || (day === t.days[0] && ride && ride[1] > 1440)) return;
+      var ends = parse.parseTimeRanges(s.time).length ? stop[1] : stop[0];
+      if (stop[0] < go && ends > go - early) out.warnings.push(at + ' 排到 ' + clock(ends) + '，但「' + x.label + '」' + clock(go) + ' 就出發');
+      else if (ride && ride[1] <= 1440 && stop[0] >= go && stop[0] < ride[1]) out.warnings.push(at + ' ' + clock(stop[0]) + ' 就開始，但「' + x.label + '」' + clock(ride[1]) + ' 才到');
+    });
+  });
+}
+
 // —— 座標、評分、照片 ——
+
+// 只是經過或回去休息的地方，沒有營業時間可查，硬要寫只會逼人亂填
+var PASSING = /站$|車站|機場|航廈|碼頭|轉運|飯店|旅館|民宿|酒店|hotel|租車|取車|還車|退房|入住/i;
 
 function decimals(n) { return (String(n).split('.')[1] || '').length; }
 
 function checkPlaces(t, out) {
-  var seen = [], noHours = [], noCredit = [], foreign = [];
+  var seen = [], noHours = [], noDays = [], noCredit = [], foreign = [];
+  function note(list, name) { if (name && list.indexOf(name) === -1) list.push(name); }
+  (t.days || []).forEach(function (day) {
+    (day.dining || []).forEach(function (m) { if (m.hours && !parse.saysWhichDays(m.hours)) note(noDays, m.place); });
+  });
   eachSlot(t, function (s, at) {
     if (s.rating !== undefined && (s.rating < 0 || s.rating > 5)) out.errors.push(at + ' rating 用 5 分制，現在是 ' + s.rating);
-    if (s.name && !s.openingHours && !s.closedDays) noHours.push(s.name);
+    var hours = [s.openingHours, s.closedDays].filter(Boolean).join('，');
+    if (!PASSING.test(s.name || '') && !parse.saysWhichDays(hours)) note(hours ? noDays : noHours, s.name);
     if (s.photo && !photos.photoOf(s)) out.errors.push(at + ' photo 要是 https 網址或「File:Commons檔名」，現在是「' + s.photo.slice(0, 40) + '」');
     else if (s.photo && !photos.fileOf(s.photo)) foreign.push(s.name);
     else if (s.photo && !s.photoCredit) noCredit.push(s.name);
@@ -227,6 +256,7 @@ function checkPlaces(t, out) {
   });
 
   if (noHours.length) out.warnings.push('沒寫 openingHours 或 closedDays：' + noHours.join('、') + '。查一下；真的沒有限制就寫「全天開放」');
+  if (noDays.length) out.warnings.push('沒寫哪天公休：' + noDays.join('、') + '。查一下排的那天有沒有開；沒有公休就寫「無休」，查不到就寫「公休待確認」');
   if (noCredit.length) out.warnings.push('Wikimedia 照片沒寫 photoCredit（作者與授權）：' + noCredit.join('、') + '。多數授權要求標示，跑 photos.js 會自動補');
   if (foreign.length) out.warnings.push('照片不是來自 Wikimedia Commons：' + foreign.join('、') + '。確認有授權才能放進頁面');
 }
@@ -239,6 +269,9 @@ function checkTickets(t, out) {
   ['booked', 'candidates'].forEach(function (key) {
     (tr[key] || []).forEach(function (x, i) {
       var at = 'transport.' + key + '[' + i + ']「' + (x.label || '') + '」';
+      if (schema.KINDS.indexOf(x.kind) === -1) {
+        out.warnings.push(at + (x.kind ? ' kind「' + x.kind + '」認不得' : ' 沒寫 kind') + '，頁面只會標「交通」。選一個：' + schema.KINDS.join('、'));
+      }
       if (!x.date) {
         if (key === 'booked') out.warnings.push(at + ' 沒寫 date，不會進行事曆');
       } else if (first && last && (x.date < parse.addDays(first, -1) || x.date > parse.addDays(last, 1))) {
@@ -266,9 +299,11 @@ function checkRailOpening(r, at, t, out) {
     return;
   }
   var ride = r.date || t.startDate, w = parse.weekdayIndex(ride), days = { 6: 29, 0: 30 }[w] || 28;
-  if (w === null || r.leadDays === days) return;
-  out.warnings.push(at + ' 搭車日 ' + ride + '（' + parse.DAY_NAME[w] + '）的票在 ' + parse.addDays(ride, -days)
-    + (days > 28 ? '（週五）就跟週末一起開放' : ' 開放') + '，leadDays 要寫 ' + days + '；連假另有公告就照公告');
+  if (w === null) return;
+  if (r.leadDays !== days) {
+    out.warnings.push(at + ' 搭車日 ' + ride + '（' + parse.DAY_NAME[w] + '）的票在 ' + parse.addDays(ride, -days)
+      + (days > 28 ? '（週五）就跟週末一起開放' : ' 開放') + '，leadDays 要寫 ' + days + '；連假另有公告就照公告');
+  } else if (!r.time) out.warnings.push(at + ' 半夜零點就開賣，補上 "time": "00:00"，行事曆才會在前一晚提醒');
 }
 
 function checkTodos(t, out, opts) {
@@ -278,6 +313,7 @@ function checkTodos(t, out, opts) {
     if (r.leadDays !== undefined && !(r.leadDays >= 0 && r.leadDays <= 730 && r.leadDays % 1 === 0)) {
       out.errors.push('reminders[' + i + '].leadDays 要是 0 到 730 的整數，現在是 ' + r.leadDays);
     }
+    if (r.time && parse.parseStart(r.time) === null) out.warnings.push(at + ' time「' + r.time + '」看不懂，要寫成 10:00 這樣的台灣時間');
     if (r.date && days.length && (r.date < parse.addDays(days[0].date, -1) || r.date > parse.addDays(days[days.length - 1].date, 1))) {
       out.warnings.push(at + ' date 寫 ' + r.date + '，不在行程期間。date 是用到那張票的日子，不是要處理的日子');
     } else if (days.length) checkRailOpening(r, at, t, out);
@@ -303,7 +339,7 @@ function checkText(t, out) {
 function validateTrip(trip, opts) {
   var shape = schema.checkShape(trip);
   var out = { errors: shape.errors, warnings: shape.warnings };
-  [checkTrip, checkTimeline, checkDining, checkPlaces, checkTickets, checkTodos, checkText].forEach(function (check) {
+  [checkTrip, checkTimeline, checkRides, checkDining, checkPlaces, checkTickets, checkTodos, checkText].forEach(function (check) {
     check(shape.clean, out, opts || {});
   });
   return out;

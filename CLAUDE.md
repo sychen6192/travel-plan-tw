@@ -16,7 +16,7 @@
 - **頁面端 JS 只做增強**：互動地圖、旅途中面板、勾選、打卡都是漸進增強，內文與示意路線圖在 build 時已預渲染，JS 全掛頁面仍可讀（iPhone 從檔案點開就是這種情況）。別把必要內容改成 JS 才渲染。
 - **圖磚供應商不能隨便換**：頁面多半從 `file://` 打開，瀏覽器不送 Referer，OSM 官方圖磚會擋、CARTO 要金鑰。`map.js` 的 `BASE_LAYERS` 只收公開免 key、不看 Referer、允許這種用法的來源，並照要求標示出處；載不到要能換下一家，最後退回示意圖。
 - **CDN 檔案釘版本加 SRI**：`page.js` 的 `LIB` 升版時，版本號和 sha384 一起換，再跑 e2e（雜湊不符瀏覽器會拒收，測試就會紅）。
-- **座標一律 WGS-84**：Google 地圖與維基百科的座標即是。`gcj02ToWgs84` 保留給中國行程用（中文網路來源常是 GCJ-02），別刪；台灣座標不用轉，`isInTaiwanBBox` 把台灣排除在中國偏移區外，也讓台灣點位的地圖連結維持 Google 優先——別「簡化」掉這個判斷。
+- **座標一律 WGS-84**：Google 地圖與維基百科的座標即是。`gcj02ToWgs84` 保留給中國行程用（中文網路來源常是 GCJ-02），別刪；台灣座標不用轉，`isInTaiwanBBox` 把台灣排除在中國偏移區外，也讓台灣點位的地圖連結維持 Google 優先——別「簡化」掉這個判斷。`isInChina` 用的是簡化過的邊界，`map.test.js` 有一份邊境城市對照表，改邊界要讓它全過。
 - **HTML 跳脫在 map.js（`escapeHTML`）與 render.js（`esc`）各有一份，是刻意重複**：map.js 要內聯進瀏覽器頁面、render.js 只跑 Node，兩檔必須各自獨立，別合併去重。
 - **資料與呈現分離**：完整 trip JSON 以 `<script id="trip-data" type="application/json">` 內嵌成品，迭代修改用 `extract.js` 取回這塊 JSON 重跑 build，不反解析 DOM。舊版產的 HTML 也要讀得回來。
 - **照片只收 Wikimedia Commons**，而且一定標作者與授權。

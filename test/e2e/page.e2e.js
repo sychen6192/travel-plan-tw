@@ -160,6 +160,13 @@ test('範例頁', { concurrency: 4 }, async function (t) {
     assert.strictEqual(await page.locator('.nav__day.is-today').count(), 1);
     assert.strictEqual(await page.locator('.is-now').count(), 1);
   });
+  var fixture = pages[pages.length - 1], ride = fixture.trip.transport.booked[0];
+  it('旅途中：已訂的車班也算一站', { page: fixture, now: ride.date + 'T' + ride.time.slice(0, 5) + ':30', net: { offline: true } }, async function (page) {
+    var links = page.locator('[data-now] a');
+    assert.match(await links.nth(0).textContent(), /^現在：.*台北 → 台南/);
+    assert.match(await links.nth(1).textContent(), /^接下來：/);
+    assert.ok(await page.locator('.side--ride.is-now').isVisible());
+  });
   it('回來以後：不再倒數也不催待辦', { now: '2099-01-01T09:00:00', net: { offline: true } }, async function (page) {
     assert.ok(await page.locator('[data-now]').isHidden());
     assert.strictEqual(await page.locator('.is-late').count(), 0);

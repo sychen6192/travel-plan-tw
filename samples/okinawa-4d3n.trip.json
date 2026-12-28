@@ -30,6 +30,8 @@
       { "kind": "flight", "label": "桃園 → 那霸", "date": "2027-03-04", "time": "08:10–10:50", "code": "中華航空 CI120", "note": "行程照這班排，時間都是當地時間",
         "actionLink": { "label": "華航官網", "url": "https://www.china-airlines.com/tw/zh" } },
       { "kind": "flight", "label": "桃園 → 那霸", "date": "2027-03-04", "time": "06:35–08:55", "code": "台灣虎航 IT230", "note": "廉航，行李另計。當天有沒有飛，以官網為準" },
+      { "kind": "car", "label": "小型車兩天，那霸市區取還", "date": "2027-03-05", "time": "08:00 取車", "code": "ORIX 等", "note": "3/7 早上八點還。含保險約 NT$1,900–3,800，那霸有好幾家門市可以比",
+        "actionLink": { "label": "ORIX 那霸門市", "url": "https://car.orix.co.jp/okinawa/spotArea/?town=naha" } },
       { "kind": "flight", "label": "那霸 → 桃園", "date": "2027-03-07", "time": "18:00–18:40", "code": "日本越洋航空 NU307", "note": "行程照這班排，可以託運兩件 23 公斤",
         "actionLink": { "label": "JTA 訂票", "url": "https://www.jal.co.jp/tw/zhtw/offers/okinawa-jta/" } },
       { "kind": "flight", "label": "那霸 → 桃園", "date": "2027-03-07", "time": "20:15–20:55", "code": "中華航空 CI123", "note": "想在國際通多逛兩小時就選這班" }
@@ -58,7 +60,7 @@
   "budget": {
     "items": [
       { "label": "機票來回", "amount": "NT$8,600–11,000", "note": "傳統航空三月起價。廉航約 NT$4,000–7,000，行李另計" },
-      { "label": "住宿三晚", "amount": "NT$3,500–5,900", "note": "平價到中價位雙人房，兩人分攤" },
+      { "label": "住宿三晚", "amount": "NT$3,500–6,100", "note": "平價到中價位雙人房，兩人分攤" },
       { "label": "租車兩天", "amount": "NT$950–1,900", "note": "小型車含保險，兩人分攤" },
       { "label": "過路費、加油、停車", "amount": "約 NT$700", "note": "兩人分攤" },
       { "label": "門票與單軌", "amount": "約 NT$900", "note": "水族館、萬座毛、首里城" },
@@ -153,6 +155,7 @@
           "lng": 127.8781,
           "review": "先看「黑潮之海」的鯨鯊，再到戶外看免費的海豚秀，11:30 和 13:00 各有一場",
           "openingHours": "08:30–18:30（最後入館 17:30）",
+          "closedDays": "3 月底前無休",
           "ticketPrice": "大人 ¥2,180（約 NT$460）",
           "officialUrl": "https://churaumi.okinawa/",
           "transport": { "mode": "自駕，走高速到許田", "duration": "約 2 小時 30 分鐘", "fare": "過路費現金 ¥1,610" }
@@ -205,6 +208,7 @@
           "lng": 127.8503,
           "review": "像象鼻的斷崖，步道一圈約 20 分鐘，風很大，帽子要抓好",
           "openingHours": "08:00–20:00",
+          "closedDays": "無休",
           "ticketPrice": "¥100（約 NT$20）",
           "officialUrl": "https://www.manzamo.jp/about.php",
           "transport": { "mode": "自駕", "duration": "約 15 分鐘" }
@@ -217,6 +221,7 @@
           "lng": 127.7567,
           "review": "海邊的彩色街區，逛 Depot Island 的小店，再走到堤防看海",
           "openingHours": "Depot Island 10:00–21:00，其他店多半 11:00 開",
+          "closedDays": "各店公休不同",
           "ticketPrice": "免費，町營停車場也免費",
           "officialUrl": "https://www.depot-island.co.jp/en/shop/depot-island/",
           "transport": { "mode": "自駕", "duration": "約 50 分鐘" }
@@ -229,6 +234,7 @@
           "lng": 127.7153,
           "review": "美軍宿舍改成的平房聚落，一戶一家小店，甜點、麵包和雜貨都有",
           "openingHours": "店家約 11:00–18:00",
+          "closedDays": "各店公休不同",
           "transport": { "mode": "自駕", "duration": "約 25 分鐘", "fare": "停車每 30 分鐘 ¥100" }
         },
         {
@@ -239,6 +245,7 @@
           "lng": 127.6408,
           "review": "面海的白色階梯商場，飛機就從頭上降落。先找好位子等夕陽，再留下來吃晚餐",
           "openingHours": "餐廳 11:00–21:00，商店 10:00–20:00",
+          "closedDays": "無休",
           "ticketPrice": "免費，停車也免費",
           "officialUrl": "https://www.umikajiterrace.com/qa/",
           "transport": { "mode": "自駕", "duration": "約 40 分鐘" }
@@ -249,7 +256,7 @@
           "meal": "午餐",
           "time": "12:00–12:50",
           "place": "塔可飯專賣店 Kijimuna（Depot Island 店）",
-          "hours": "11:00–22:00",
+          "hours": "11:00–22:00，無休",
           "dishes": [ { "name": "蛋包塔可飯" } ],
           "note": "肉醬可以選甜口、中辣或咖哩味"
         },
@@ -257,9 +264,9 @@
           "meal": "下午茶",
           "time": "14:20–15:00",
           "place": "oHacorté 港川本店",
-          "hours": "11:30–18:00",
+          "hours": "11:30–18:00，不定休",
           "dishes": [ { "name": "綜合水果塔", "price": "¥842（約 NT$175）" } ],
-          "note": "不定休，出門前看一下官網公告"
+          "note": "出門前看一下官網有沒有公告休息"
         }
       ],
       "stay": {
@@ -284,6 +291,7 @@
           "lng": 127.7195,
           "review": "2019 年燒毀的正殿已經重建好，照預約的時段進去。守禮門和城牆步道不用門票",
           "openingHours": "收費區 08:30–18:00（最後入場 17:30）",
+          "closedDays": "無休",
           "ticketPrice": "大人 ¥1,000（約 NT$210）",
           "officialUrl": "https://oki-park.jp/shurijo/ticket_guide/",
           "transport": { "mode": "單軌電車＋步行", "duration": "約 40 分鐘", "fare": "約 ¥300（約 NT$65）" },
@@ -298,6 +306,7 @@
           "lng": 127.6863,
           "review": "週日整條街變成行人徒步區，伴手禮在這裡一次買齊，午餐可以回牧志市場二樓吃",
           "openingHours": "店家約 10:00–22:00",
+          "closedDays": "各店公休不同",
           "seasonal": "每週日 12:00–18:00 封街，下雨取消",
           "transport": { "mode": "單軌電車＋步行", "duration": "約 35 分鐘", "fare": "約 ¥300（約 NT$65）" }
         }
@@ -307,7 +316,7 @@
           "meal": "早餐",
           "time": "08:15–08:45",
           "place": "豬肉蛋飯糰 牧志市場店",
-          "hours": "07:00–20:00",
+          "hours": "07:00–20:00，無休",
           "dishes": [
             { "name": "豬肉蛋飯糰", "price": "¥450（約 NT$95）" },
             { "name": "加料款", "price": "¥550–750（約 NT$115–160）" }

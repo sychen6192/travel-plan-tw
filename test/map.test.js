@@ -196,10 +196,24 @@ test('travelModeOf：台灣人寫交通方式的各種講法', function () {
     'YouBike': 'bicycling', '租腳踏車': 'bicycling', '單車': 'bicycling',
     '捷運': 'transit', '公車 2 號': 'transit', '台鐵區間車': 'transit', '高鐵': 'transit', '接駁車': 'transit', 'JR 電車': 'transit',
     '單軌電車': 'transit', '渡輪': 'transit', '台鐵＋步行': 'transit', '台灣好行': 'transit',
+    '銀座線': 'transit', '京成 Skyliner': 'transit', '淡水信義線＋步行': 'transit', '自駕走海線': 'driving', '自駕，走台 11 線': 'driving',
     '': '', '傳送門': '',
   };
   Object.keys(cases).forEach(function (k) { assert.strictEqual(m.travelModeOf(k), cases[k], k); });
   assert.strictEqual(m.travelModeOf(undefined), '');
+});
+
+test('buildSearchLink：餐廳和旅館用名字搜，中國境內開高德', function () {
+  assert.strictEqual(m.buildSearchLink('台南 阿堂鹹粥', { lat: 22.99, lng: 120.2 }),
+    'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('台南 阿堂鹹粥'));
+  assert.match(m.buildSearchLink('上海 小籠包', { lat: 31.23, lng: 121.47 }), /^https:\/\/uri\.amap\.com\/search\?keyword=%E4%B8%8A/);
+  assert.match(m.buildSearchLink('台南 阿堂鹹粥'), /google/, '整趟都沒座標時用 Google');
+});
+
+test('isAbroad：有一站不在台灣就算出國', function () {
+  assert.strictEqual(m.isAbroad([{ lat: 23, lng: 120.2 }, { lat: 24.44, lng: 118.32 }]), false);
+  assert.strictEqual(m.isAbroad([{ lat: 25.03, lng: 121.56 }, { lat: 26.2, lng: 127.7 }]), true);
+  assert.strictEqual(m.isAbroad([]), false);
 });
 
 test('buildDayRoute：三站以上給整天路線，中途站放 waypoints', function () {

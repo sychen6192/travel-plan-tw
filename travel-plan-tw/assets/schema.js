@@ -4,10 +4,13 @@
 
 var THEMES = ['tea', 'ocean', 'forest', 'sunset', 'night', 'blossom'];
 
+// 票券種類。圖示和叫法在 render.js
+var KINDS = ['flight', 'hsr', 'tra', 'train', 'bus', 'ferry', 'car', 'other'];
+
 var LINK = { label: 's', url: 'u!' };
 
 // 怎麼移動：上一站到這站，或晚上回住的地方
-var LEG = { mode: 's', fare: 's', duration: 's', actionLink: LINK };
+var LEG = { from: 's', mode: 's', fare: 's', duration: 's', actionLink: LINK };
 
 var TICKET = { kind: 's', label: 's!', date: 'd', code: 's', time: 's', note: 's', actionLink: LINK };
 
@@ -36,7 +39,7 @@ var TRIP = {
   disclaimer: 's!',
   dataSources: [{ name: 's!', scope: 's' }],
   tips: ['s'],
-  reminders: [{ item: 's!', leadDays: 'n!', date: 'd', opens: 'b' }],
+  reminders: [{ item: 's!', leadDays: 'n!', date: 'd', time: 's', opens: 'b' }],
   days: [{
     date: 'd!', theme: 's', timezone: 's', tips: ['s'],
     alternatives: [{ label: 's!', summary: 's' }],
@@ -149,4 +152,4 @@ function checkShape(trip) {
   return out;
 }
 
-module.exports = { TRIP: TRIP, THEMES: THEMES, checkShape: checkShape, suggest: suggest };
+module.exports = { TRIP: TRIP, THEMES: THEMES, KINDS: KINDS, checkShape: checkShape, suggest: suggest };

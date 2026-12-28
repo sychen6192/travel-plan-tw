@@ -43,6 +43,21 @@ test('文件裡的相對連結都指得到檔案', function () {
   });
 });
 
+test('README 示範的檢核訊息，跟程式真的會印的一樣', function () {
+  function stop(name, time, lat, lng, more) { return Object.assign({ period: 'morning', name: name, time: time, lat: lat, lng: lng }, more); }
+  var out = validate.validateTrip({
+    title: '台南 2 天 1 夜', startDate: '2027-01-05', disclaimer: '本頁資訊由 AI 依公開資料整理，可能有誤或已經變動，出發前請以官方公告為準。',
+    reminders: [{ item: '奇美博物館預約', leadDays: 14 }],
+    days: [
+      { date: '2027-01-05', slots: [stop('赤崁樓', '10:00–11:30', 22.9975, 120.2025), stop('安平古堡', '11:40–13:00', 23.0015, 120.1606, { transport: { mode: '公車', duration: '約 25 分鐘' } })] },
+      { date: '2027-01-06', slots: [stop('奇美博物館', '10:00–12:00', 22.9347, 120.226, { closedDays: '週三休' })] },
+    ],
+  }, { today: '2026-12-28' });
+  var shown = /```\n(✗ ERROR[\s\S]*?)\n\n沒有輸出檔案/.exec(read('README.md'))[1].split('\n').map(function (l) { return l.replace(/^\S+ \S+\s+/, ''); });
+  assert.strictEqual(shown.length, 3);
+  shown.forEach(function (line) { assert.ok(out.errors.concat(out.warnings).indexOf(line) !== -1, 'README 寫的不是現在的訊息：' + line); });
+});
+
 samples().forEach(function (s) {
   test('範例 ' + s.name + '：沒有 ERROR，HTML 跟資料同步', function () {
     assert.deepStrictEqual(validate.validateTrip(s.trip).errors, []);

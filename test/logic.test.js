@@ -173,14 +173,70 @@ test('待到打烊後、開門前太早到，都提醒', function () {
 test('兩站時間重疊、交通時間不夠，都提醒', function () {
   assert.ok(has(check([{ time: '09:00–11:00' }, { name: '下一站', time: '10:30–12:00' }]).warnings, /下一站.*重疊 30 分鐘/));
   var tight = check([{ time: '09:00–11:00' }, { name: '下一站', time: '11:20–12:00', transport: { mode: '公車', duration: '約 40–50 分鐘' } }]);
-  assert.ok(has(tight.warnings, /下一站.*要 40 分鐘.*只留了 20 分鐘/));
+  assert.ok(has(tight.warnings, /下一站.*從上一站過來要 40 分鐘.*只有 20 分鐘/));
   var ok = check([{ time: '09:00–11:00' }, { time: '11:40–12:00', transport: { mode: '公車', duration: '約 40–50 分鐘' } }]);
-  assert.ok(!has(ok.warnings, /只留了/), '區間取下限，剛好趕得上不囉唆');
+  assert.ok(!has(ok.warnings, /過來要/), '區間取下限，剛好趕得上不囉唆');
 });
 
 test('上一站沒寫結束時間，就不判重疊與趕車', function () {
   var out = check([{ time: '09:00' }, { time: '09:30–10:30', transport: { mode: '公車', duration: '40 分鐘' } }]);
-  assert.ok(!has(out.warnings, /重疊|只留了/));
+  assert.ok(!has(out.warnings, /重疊|過來要/));
+});
+
+test('先回飯店再出門：寫了 from 就不拿上一站的距離去比', function () {
+  var far = { name: '夜市', lat: 23.25, time: '18:00–20:00', transport: { mode: '步行', duration: '約 6 分鐘' } };
+  assert.ok(has(check([{ time: '09:00–11:00' }, far]).warnings, /夜市.*走不到.*transport\.from/));
+  far.transport.from = '飯店';
+  assert.ok(!has(check([{ time: '09:00–11:00' }, far]).warnings, /走不到/));
+  far.transport.from = '樹屋';
+  assert.ok(has(check([{ name: '樹屋', time: '09:00–11:00' }, far]).warnings, /走不到/), 'from 就是上一站，照樣要比');
+});
+
+test('已訂的班次：該出發了還在逛、還沒到就開始，都提醒', function () {
+  function ride(time, slots, kind) {
+    var t = baseTrip([{ date: '2026-11-06', slots: slots.map(function (s, i) { return Object.assign({ period: 'noon', name: '第 ' + (i + 1) + ' 站', lat: 23 + i, lng: 120.2 }, s); }) }]);
+    t.transport = { booked: [{ kind: kind || 'flight', label: '台北 → 台南', date: '2026-11-06', time: time }] };
+    return v.validateTrip(t).warnings.filter(function (w) { return /就出發|才到/.test(w); });
+  }
+  assert.match(ride('18:00–18:40', [{ time: '15:00–17:30' }])[0], /第 1 站.*排到 17:30.*18:00 就出發/);
+  assert.deepStrictEqual(ride('18:00–18:40', [{ time: '15:00–17:00' }]), [], '提早一小時離開就不囉唆');
+  assert.deepStrictEqual(ride('18:00–18:40', [{ time: '15:00–17:30' }], 'hsr'), [], '搭車不用提早那麼多');
+  assert.match(ride('08:10–10:50', [{ time: '10:00–12:00' }])[0], /第 1 站.*10:00 就開始.*10:50 才到/);
+  assert.deepStrictEqual(ride('08:10–10:50', [{ time: '11:30–12:00' }]), []);
+  assert.deepStrictEqual(ride('10:00–06:50', [{ time: '10:00–12:00' }]), [], '去程跨換日線，當地時間比起飛早');
+  assert.deepStrictEqual(ride('09:00', [{ time: '09:00–12:00' }], 'car'), [], '取車時間不是班次');
+});
+
+test('中間搭了一段已訂的車，不拿兩站的距離去比', function () {
+  var t = baseTrip([{ date: '2026-11-06', slots: [
+    { period: 'morning', name: '東京車站', time: '09:00–10:00', lat: 35.6812, lng: 139.7671 },
+    { period: 'noon', name: '大阪城', time: '14:30–16:00', lat: 34.6873, lng: 135.5259, transport: { mode: '步行', duration: '約 20 分鐘' } },
+  ] }]);
+  assert.ok(has(v.validateTrip(t).warnings, /大阪城.*走不到/));
+  t.transport = { booked: [{ kind: 'train', label: '東京 → 新大阪', date: '2026-11-06', time: '10:30–13:00' }] };
+  assert.ok(!has(v.validateTrip(t).warnings, /大阪城.*走不到/));
+});
+
+test('只寫幾點開、沒寫哪天休：提醒去查；寫了無休、除夕休、每日、全天都算查過', function () {
+  function asked(slot, meal) {
+    return check([Object.assign({ name: '老宅' }, slot)], { dining: [Object.assign({ place: '麵店' }, meal)] }).warnings
+      .filter(function (w) { return /哪天公休/.test(w); }).join('');
+  }
+  assert.match(asked({ openingHours: '09:00–17:00' }, { hours: '11:00–20:00' }), /：麵店、老宅。/);
+  ['無休', '除夕休', '每月第二個週三休', '不定休', '各店公休不同', '3 月底前無休', '公休待確認'].forEach(function (c) {
+    assert.strictEqual(asked({ openingHours: '09:00–17:00', closedDays: c }, { hours: '11:00–20:00，' + c }), '', c);
+  });
+  ['每日 09:00–17:00', '平日 11:00–21:00、週末 10:00–22:00', '全天開放', '24 小時營業'].forEach(function (h) {
+    assert.strictEqual(asked({ openingHours: h }, { hours: h }), '', h);
+  });
+  assert.match(asked({ openingHours: '11:00–14:00、17:00–21:00（14:00–17:00 休息）' }, {}), /老宅/, '中場休息不是公休');
+});
+
+test('車站、飯店不催營業時間；同名的只列一次', function () {
+  var out = check([{ name: '花蓮車站', openingHours: '06:00–23:00' }, { name: '京成上野站' }, { name: '回飯店休息' }, { name: '將軍府' }, { name: '將軍府' }]).warnings
+    .filter(function (w) { return /沒寫 openingHours|哪天公休/.test(w); });
+  assert.strictEqual(out.length, 1);
+  assert.match(out[0], /：將軍府。/);
 });
 
 test('period 跟時間對不起來', function () {
@@ -195,7 +251,7 @@ test('餐廳寫了時間卻沒開是 ERROR；只寫餐別對不上是警告', fu
   assert.deepStrictEqual(warn.errors, []);
   assert.ok(has(warn.warnings, /鹹粥.*晚餐/));
   var ok = check([{}], { dining: [{ meal: '早餐', place: '鹹粥', hours: '05:00–12:30' }] });
-  assert.ok(!has(ok.warnings, /鹹粥/));
+  assert.ok(!has(ok.warnings, /鹹粥.*早餐/));
 });
 
 test('走路時間吃得下「1 小時 20 分」這種寫法', function () {

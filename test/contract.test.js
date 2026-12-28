@@ -53,7 +53,7 @@ test('共用 fixture 涵蓋 schema 的每個欄位', function () {
 });
 
 test('契約文件列出所有主題與交通種類', function () {
-  schema.THEMES.concat(['flight', 'hsr', 'tra', 'bus', 'ferry', 'other']).forEach(function (word) {
+  schema.THEMES.concat(schema.KINDS).forEach(function (word) {
     assert.match(DOC, new RegExp('[ ｜：]' + word + '[ ｜\\n]'), '沒提到 ' + word);
   });
 });

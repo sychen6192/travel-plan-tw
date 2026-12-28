@@ -143,7 +143,7 @@ function beforeLabel(before) {
 function renderChecklist(trip) {
   var rows = computeReminders(trip.startDate, trip.reminders).map(function (r, i) {
     return checkbox('todo', i, r.item,
-      '<span class="todo__due">' + esc(dateLabel(r.deadline)) + (r.opens ? '開放' : '前') + '</span>'
+      '<span class="todo__due">' + esc(dateLabel(r.deadline)) + (r.time ? r.time + ' ' : '') + (r.opens ? '開放' : '前') + '</span>'
       + '<span class="tick__text">' + esc(r.item) + '</span>'
       + '<span class="todo__left" data-due="' + r.deadline + '"' + (r.opens ? ' data-opens' : '') + '>'
       + beforeLabel(r.before) + '</span>');
@@ -264,12 +264,13 @@ function legIcon(mode) {
 }
 
 // 怎麼移動到這裡。第一站和住宿沒有 prev，只在有寫交通方式時出現。
-// 交通是從上一個行程點算的，中間夾了用餐（ate）就要寫明從哪裡出發，不然讀起來像從餐廳過去
+// 交通是從上一個行程點算的，中間夾了用餐（ate）就要寫明從哪裡出發，不然讀起來像從餐廳過去。
+// 資料自己寫了 from（回飯店休息過再出門）就照它，這時上一站到這裡的路線沒有意義，不給連結
 function legHTML(s, prev, ate) {
   var t = s.transport || {};
   var how = [t.mode, t.duration, t.fare].filter(Boolean).join('・');
-  var from = ate && prev ? '從' + prev.name + '過去' : '';
-  var route = prev && hasCoord(s)
+  var start = t.from || (ate && prev ? prev.name : ''), from = start ? '從' + start + '過去' : '';
+  var route = prev && hasCoord(s) && (!t.from || t.from === prev.name)
     ? link('leg__go', map.buildDirLink(prev.lat, prev.lng, s.lat, s.lng, t.mode), '看路線') : '';
   if (!how && !route) return '';
   return '<li class="leg' + (map.travelModeOf(t.mode) === 'walking' ? ' leg--walk' : '') + '">' + icon(legIcon(t.mode))
@@ -278,7 +279,9 @@ function legHTML(s, prev, ate) {
 
 // n 是全程編號，跟地圖上的圖釘同一個號碼；key 是打卡記憶用的鍵
 function stopHTML(s, id, n, key, query, range) {
-  var facts = [['clock', s.openingHours], ['closed', s.closedDays], ['ticket', s.ticketPrice], ['season', s.seasonal]]
+  var always = /無休$/.test(s.closedDays || ''); // 沒有公休就跟營業時間寫同一行，不用掛一個公休圖示
+  var facts = [['clock', [s.openingHours, always && s.closedDays].filter(Boolean).join('，')], ['closed', !always && s.closedDays],
+    ['ticket', s.ticketPrice], ['season', s.seasonal]]
     .filter(function (f) { return f[1]; })
     .map(function (f) { return '<li>' + icon(f[0]) + '<span>' + prose(f[1]) + '</span></li>'; }).join('');
   var maps = hasCoord(s) ? map.buildMapAppLinks(s.lat, s.lng, s.name || '', query) : [];
@@ -294,33 +297,45 @@ function stopHTML(s, id, n, key, query, range) {
     + '<button class="done-btn js-only" type="button" value="' + esc(key) + '" aria-pressed="false" aria-label="打卡：' + esc(s.name || '') + '">' + icon('check') + '</button></div>'
     + (typeof s.rating === 'number' ? '<p class="rating">' + icon('star') + '<span class="sr">評分 </span>' + s.rating.toFixed(1) + '</p>' : '')
     + text('p', 'stop__review', s.review)
-    + (s.needsBooking ? '<p class="badge badge--warn">' + icon('warn') + '要提前 ' + Number(s.leadDays || 0) + ' 天預訂</p>' : '')
+    + (s.needsBooking ? '<p class="badge badge--warn">' + icon('warn') + (s.leadDays > 0 ? '要提前 ' + s.leadDays + ' 天預訂' : '要先預訂') + '</p>' : '')
     + el('ul', 'facts', facts)
     + el('div', 'links', links)
     + '</article></li>';
 }
 
-// —— 餐飲與住宿 ——
+// —— 夾在行程點中間的：餐飲、已訂的班次、今晚住哪 ——
 
-function mealHTML(m) {
+// mapUrl 是這個地方的地圖搜尋，沒有座標也找得到店
+function sideHTML(cls, ico, kind, name, mapUrl, more, attrs) {
+  return '<li class="side' + (cls ? ' ' + cls : '') + '"' + (attrs || '') + '>' + el('span', 'side__ico', icon(ico)) + '<div class="card card--side">'
+    + '<p class="side__kind"><span>' + kind + '</span>' + link('side__map', mapUrl, '地圖') + '</p>'
+    + '<h4>' + esc(name || '') + '</h4>' + more + '</div></li>';
+}
+
+// 已訂的班次照出發時間排進當天，才不會逛到忘了要去機場
+function rideHTML(t, id) {
+  var kind = KIND[t.kind] || KIND.other, go = parse.parseRange(t.time);
+  return sideHTML('side--ride', kind[0], kind[1] + ' ' + timeHTML(t.time), t.label, '',
+    text('p', 'side__note', [t.code, t.note].filter(Boolean).join('・')),
+    ' id="' + id + '" data-start="' + go[0] + '" data-end="' + go[1] + '"');
+}
+
+function mealHTML(m, mapUrl) {
   var dishes = (m.dishes || []).map(function (d) {
     return '<li><span>' + esc(d.name || '') + '</span>' + text('span', 'price', d.price) + '</li>';
   }).join('');
-  return '<li class="side">' + el('span', 'side__ico', icon('food')) + '<div class="card card--side">'
-    + '<p class="side__kind">' + esc(m.meal || '用餐') + (m.time ? ' ' + esc(m.time) : '') + '</p>'
-    + '<h4>' + esc(m.place || '') + '</h4>'
-    + text('p', 'side__note', m.hours) + el('ul', 'dishes', dishes) + text('p', 'side__note', m.note) + '</div></li>';
+  return sideHTML('', 'food', esc(m.meal || '用餐') + (m.time ? ' ' + esc(m.time) : ''), m.place, mapUrl,
+    text('p', 'side__note', m.hours) + el('ul', 'dishes', dishes) + text('p', 'side__note', m.note));
 }
 
-function stayHTML(s) {
-  return s ? legHTML(s) + '<li class="side side--stay">' + el('span', 'side__ico', icon('bed')) + '<div class="card card--side"><p class="side__kind">今晚住</p><h4>'
-    + esc(s.name || '') + '</h4>' + text('p', 'side__note', s.note) + '</div></li>' : '';
+function stayHTML(s, mapUrl) {
+  return s ? legHTML(s) + sideHTML('side--stay', 'bed', '今晚住', s.name, mapUrl, text('p', 'side__note', s.note)) : '';
 }
 
 var PERIOD_START = { morning: 540, noon: 780, evening: 1080 };
 
-// 把餐飲插進時間軸：有寫時間照時間，沒寫就照餐別的常見時間；都沒有就放當天最後
-function mergeMeals(slots, meals) {
+// 把餐飲和已訂的班次插進時間軸：有寫時間照時間，餐飲沒寫就照餐別的常見時間；都沒有就放當天最後
+function mergeMeals(slots, meals, rides) {
   var at = 0;
   var stops = slots.map(function (s) {
     var start = parse.parseStart(s.time);
@@ -330,7 +345,7 @@ function mergeMeals(slots, meals) {
   var queue = meals.map(function (m) {
     var range = parse.mealRange(m), win = parse.mealWindow(m.meal);
     return { at: range ? range[0] : win ? win[0] + 60 : Infinity, meal: m };
-  }).sort(function (a, b) { return a.at === b.at ? 0 : a.at < b.at ? -1 : 1; });
+  }).concat((rides || []).map(function (r) { return { at: parse.parseStart(r.time), ride: r }; })).sort(function (a, b) { return a.at === b.at ? 0 : a.at < b.at ? -1 : 1; });
   var out = [];
   stops.forEach(function (x) {
     while (queue.length && queue[0].at < x.at) out.push(queue.shift());
@@ -360,15 +375,20 @@ function renderDay(trip, index) {
     return '<div class="alt">' + text('p', 'alt__label', a.label) + text('p', 'alt__summary', a.summary) + '</div>';
   }).join('');
 
+  // 餐廳和旅館沒有座標，用名字搜；同一天的站（沒有就整趟的第一站）用來判斷該開哪一家地圖
+  function mapOf(name) { return name ? map.buildSearchLink(map.placeQuery(trip, name) || name, points[0] || map.collectPoints(trip)[0]) : ''; }
+
+  var rides = ((trip.transport || {}).booked || []).filter(function (t) { return t.date === day.date && parse.parseStart(t.time) !== null; });
   var prev = null, ate = false, ranges = parse.dayRanges(slots);
-  var line = mergeMeals(slots, day.dining || []).map(function (x) {
-    if (x.meal) { ate = true; return mealHTML(x.meal); }
+  var line = mergeMeals(slots, day.dining || [], rides).map(function (x) {
+    if (x.meal) { ate = true; return mealHTML(x.meal, mapOf(x.meal.place)); }
+    if (x.ride) { prev = null; return rideHTML(x.ride, 'r' + (index + 1) + '-' + (rides.indexOf(x.ride) + 1)); } // 搭完車，下一站就從到站算起
     var si = slots.indexOf(x.slot), p = pointOf(si);
     var html = legHTML(x.slot, prev, ate) + stopHTML(x.slot, stopId(index + 1, si), p && p.n, keyOf(si), p && p.query, ranges[si]);
     if (p) prev = p;
     ate = false;
     return html;
-  }).join('') + stayHTML(day.stay);
+  }).join('') + stayHTML(day.stay, day.stay && mapOf(day.stay.name));
 
   var route = map.buildDayRoute(points, points.slice(1).map(function (p) { return p.mode; }));
   return '<section class="day ' + dayClass(index) + '" id="day-' + (index + 1) + '" data-date="' + esc(day.date || '') + '">'
@@ -390,15 +410,19 @@ function renderDays(trip) {
 
 // —— 交通票券 ——
 
-var KIND = { flight: ['plane', '航班'], hsr: ['train', '高鐵'], tra: ['train', '台鐵'], bus: ['bus', '客運'], ferry: ['ship', '渡輪'], other: ['car', '交通'] };
+var KIND = {
+  flight: ['plane', '航班'], hsr: ['train', '高鐵'], tra: ['train', '台鐵'], train: ['train', '鐵路'],
+  bus: ['bus', '客運'], ferry: ['ship', '渡輪'], car: ['car', '租車'], other: ['route', '交通'],
+};
 
 function ticketHTML(t, booked) {
   var kind = KIND[t.kind] || KIND.other;
+  var brief = /^\s*約?\s*\d{1,2}:\d{2}.{0,10}$/.test(t.time || ''); // 「每半小時一班，末班 21:40」這種整句話，不用大字印
   return '<li class="pass' + (booked ? ' pass--booked' : '') + '"><div class="pass__main">'
     + '<p class="pass__top"><span class="pass__kind">' + icon(kind[0]) + kind[1] + '</span>'
     + (booked ? '<span class="badge badge--ok">已預訂</span>' : '<span class="badge badge--pick">待選・請自行確認</span>') + '</p>'
     + text('p', 'pass__label', t.label)
-    + el('p', 'pass__time', timeHTML(t.time))
+    + (brief ? el('p', 'pass__time', timeHTML(t.time)) : text('p', 'pass__note', t.time))
     + '</div><div class="pass__stub">'
     + text('p', 'pass__date', t.date ? dateLabel(t.date) : '') + text('p', 'pass__code', t.code) + text('p', 'pass__note', t.note) + actionLink(t.actionLink)
     + '</div></li>';
@@ -448,7 +472,7 @@ function phoneHTML(x) {
 }
 
 function renderPreTrip(trip) {
-  var p = trip.preTrip || {}, w = p.weather || {};
+  var p = trip.preTrip || {}, w = p.weather || {}, abroad = map.isAbroad(map.collectPoints(trip));
   function list(items, fn) { return el('ul', 'plain', (items || []).map(fn).join('')); }
   var packing = Array.isArray(p.packing)
     ? el('ul', 'ticks ticks--plain', p.packing.map(function (x, i) { return checkbox('pack', i, x, '<span class="tick__text">' + esc(x) + '</span>'); }).join(''))
@@ -456,8 +480,8 @@ function renderPreTrip(trip) {
   var cards = [
     ['weather', '天氣', text('p', '', w.summary) + text('p', 'alert', w.alerts)],
     ['luggage', '穿搭與打包', packing],
-    ['passport', '入境與證件', text('p', '', p.entry)],
-    ['card', '支付與換匯', text('p', '', p.payment)],
+    ['passport', abroad ? '入境與證件' : '證件', text('p', '', p.entry)],
+    ['card', abroad ? '支付與換匯' : '付款方式', text('p', '', p.payment)],
     ['phone', '必備 App', list(p.apps, function (a) { return text('li', '', a); })],
     ['alarm', '購票時機', text('p', '', p.ticketTip)],
     ['passes', '交通票券與周遊券', list(p.passes, function (x) {
@@ -515,6 +539,7 @@ function renderBody(trip) {
 }
 
 module.exports = {
+  KIND: KIND,
   esc: esc,
   safeUrl: safeUrl,
   weekdayOf: weekdayOf,

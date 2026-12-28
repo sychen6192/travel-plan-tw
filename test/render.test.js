@@ -1,6 +1,7 @@
 var test = require('node:test');
 var assert = require('node:assert');
 var r = require('../travel-plan-tw/assets/render.js');
+var schema = require('../travel-plan-tw/assets/schema.js');
 var fullTrip = require('./fixtures/trip.js');
 
 function count(html, piece) { return html.split(piece).length - 1; }
@@ -82,7 +83,7 @@ test('總覽：每天一行，編號跟時間軸、地圖一致，連到當天',
 
 test('待辦：照截止日排，開放訂票寫「開放」、最後期限寫「前」', function () {
   var html = r.renderChecklist(fullTrip());
-  inOrder(html, ['9/11（五）開放', '高鐵早鳥票', '10/3（六）前', '預約赤崁樓夜間導覽']);
+  inOrder(html, ['9/11（五）00:00 開放', '高鐵早鳥票', '10/3（六）前', '預約赤崁樓夜間導覽']);
   assert.match(html, /出發前 29 天/);
   assert.match(html, /type="checkbox"[^>]*value="高鐵早鳥票"/, '勾選記憶用內容當鍵，不用順序');
   assert.match(html, /<label for="todo-0">/);
@@ -137,20 +138,54 @@ test('沒寫時間才顯示上午／下午／晚上', function () {
 
 test('站間路線：第一站沒有「看路線」，後面的站照交通方式帶 travelmode', function () {
   var html = r.renderDay(fullTrip(), 0);
-  assert.strictEqual(count(html, '看路線'), 2);
+  assert.strictEqual(count(html, '看路線'), 1);
   assert.ok(html.indexOf('看路線') > html.indexOf('id="s1-1"'));
   assert.match(html, /origin=22\.9975,120\.2025&amp;destination=22\.992,120\.1993&amp;travelmode=transit/);
-  assert.match(html, /travelmode=driving/);
+  var near = fullTrip();
+  delete near.days[0].slots[2].transport.from;
+  assert.match(r.renderDay(near, 0), /travelmode=driving/);
   assert.match(html, /leg leg--walk/, '走路那段畫成點線');
   assert.match(html, /整天路線/);
 });
 
 test('交通從上一個行程點算：中間吃過飯就寫明從哪裡出發，晚上怎麼回去也看得到', function () {
   var html = flat(r.renderDay(fullTrip(), 0));
-  inOrder(html, ['阿堂鹹粥', '從赤崁樓過去：公車 103 路・約 12 分鐘', '林百貨', '<p>計程車・約 10 分鐘', '花園夜市', '阿川鹹酥雞', '<p>公車 0 左・約 20 分鐘・NT$18', '末班車', '今晚住']);
+  inOrder(html, ['阿堂鹹粥', '從赤崁樓過去：公車 103 路・約 12 分鐘', '林百貨', '<p>從旅館過去：計程車・約 10 分鐘', '花園夜市', '阿川鹹酥雞', '<p>公車 0 左・約 20 分鐘・NT$18', '末班車', '今晚住']);
   var t = fullTrip();
   delete t.days[0].slots[1].transport;
   assert.match(r.renderDay(t, 0), /<p>從赤崁樓過去<a/, '沒寫交通方式也說得通');
+});
+
+test('已訂的班次排進當天：照出發時間插入，搭完車的下一站從到站算起', function () {
+  var t = fullTrip();
+  Object.assign(t.transport.booked[0], { time: '11:00–12:30', label: '台南 → 台北' });
+  t.days[0].dining = [];
+  var html = flat(r.renderDay(t, 0));
+  inOrder(html, ['id="s1-1"', 'id="r1-1" data-start="660" data-end="750"', '高鐵 <b>11:00</b><span>–12:30</span>', '台南 → 台北', '0837 班次・第 5 車', '<p>公車 103 路', 'id="s1-2"']);
+  assert.strictEqual(count(html, '看路線'), 0, '赤崁樓到林百貨中間隔了一趟車，兩站之間的路線沒有意義');
+  t.transport.booked[0].date = '2026-10-11';
+  assert.doesNotMatch(r.renderDay(t, 0), /side--ride/, '不是那天的不排');
+});
+
+test('餐廳和旅館沒有座標，用名字給地圖連結', function () {
+  var html = r.renderDay(fullTrip(), 0);
+  ['阿堂鹹粥', '阿川鹹酥雞', '友愛旅館'].forEach(function (n) {
+    assert.ok(html.indexOf('query=' + encodeURIComponent('台南 ' + n)) !== -1, n + ' 沒有地圖連結');
+  });
+});
+
+test('沒有公休就跟營業時間寫同一行，不掛公休圖示', function () {
+  var t = fullTrip();
+  t.days[0].slots = [t.days[0].slots[1]];
+  var html = flat(r.renderDay(t, 0));
+  assert.match(html, /11:00–21:00，無休/);
+  assert.doesNotMatch(html, /#i-closed/);
+});
+
+test('leadDays 是 0 就寫「要先預訂」', function () {
+  var t = fullTrip();
+  t.days[0].slots[0].leadDays = 0;
+  assert.match(r.renderDay(t, 0), /要先預訂/);
 });
 
 test('有 destination 時地圖連結用名稱搜尋，開得到店家頁', function () {
@@ -217,8 +252,16 @@ test('地圖區：示意圖預設就看得到，多天才有篩選按鈕', funct
 
 test('交通票券：已訂在前、待選標清楚，日期票種都在', function () {
   var html = r.renderTransport(fullTrip());
-  inOrder(html, ['已預訂', '台北 → 台南', '08:31', '10/10（六）', '0837 班次', '第 5 車', '高鐵官網', '台鐵', '待選・請自行確認', '台鐵官網']);
+  inOrder(html, ['已預訂', '台北 → 台南', '06:30', '10/10（六）', '0837 班次', '第 5 車', '高鐵官網', '台鐵', '待選・請自行確認', '台鐵官網']);
   assert.strictEqual(r.renderTransport({}), '');
+});
+
+test('交通票券：每個 kind 都有名稱；時間寫成一句話就不用大字印', function () {
+  assert.deepStrictEqual(Object.keys(r.KIND).sort(), schema.KINDS.slice().sort());
+  function time(s) { return r.renderTransport({ transport: { candidates: [{ kind: 'ferry', label: 'X', time: s }] } }); }
+  assert.match(time('08:31–10:15'), /class="pass__time"/);
+  assert.match(time('08:00 取車'), /class="pass__time"/);
+  assert.match(time('每半小時一班，末班 21:40'), /class="pass__note">每半小時/);
 });
 
 test('住宿：訂好的排最前面', function () {
@@ -236,9 +279,12 @@ test('預算：項目、總計、註記；沒資料整段不出現', function ()
 
 test('行前須知：有寫的卡才出現', function () {
   var html = r.renderPreTrip(fullTrip());
-  ['天氣', '穿搭與打包', '入境與證件', '支付與換匯', '必備 App', '購票時機', '交通票券與周遊券', '緊急聯絡'].forEach(function (t) {
+  ['天氣', '穿搭與打包', '>證件<', '付款方式', '必備 App', '購票時機', '交通票券與周遊券', '緊急聯絡'].forEach(function (t) {
     assert.ok(html.indexOf(t) !== -1, '少了「' + t + '」卡');
   });
+  var abroad = fullTrip();
+  Object.assign(abroad.days[0].slots[0], { lat: 26.2206, lng: 127.6714 });
+  assert.match(r.renderPreTrip(abroad), /入境與證件[\s\S]*支付與換匯/, '出國才談入境和換匯');
   assert.match(html, /href="tel:0800011765"/, '電話點了就能撥');
   assert.match(html, /data-check="pack" value="薄外套"/, '打包清單可以勾');
   var one = r.renderPreTrip({ preTrip: { packing: '帶傘' } });

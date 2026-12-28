@@ -39,12 +39,20 @@ function buildMapAppLinks(lat, lng, label, query) {
   return isInChina(lat, lng) ? [amap, google] : [google];
 }
 
+// 只知道名字、沒有座標的地方（餐廳、旅館）用名字去搜。near 是同一趟的某一站，拿來判斷該開哪一家地圖
+function buildSearchLink(query, near) {
+  return near && isInChina(near.lat, near.lng)
+    ? 'https://uri.amap.com/search?keyword=' + encodeURIComponent(query) + '&callnative=1&src=travel-plan-tw'
+    : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+}
+
 // 行程寫的交通方式 → Google 的 travelmode。混搭時取比較「遠」的那種（台鐵＋步行 → transit）；認不得回空字串
 function travelModeOf(mode) {
   var s = String(mode || '');
   if (/捷運|地鐵|公車|巴士|客運|火車|台鐵|臺鐵|高鐵|電車|JR|新幹線|單軌|輕軌|接駁|渡輪|纜車|好行|MRT|metro|train|bus/i.test(s)) return 'transit';
   if (/自駕|租車|開車|計程車|叫車|包車|機車|uber|grab|taxi/i.test(s)) return 'driving';
   if (/單車|腳踏車|自行車|bike/i.test(s)) return 'bicycling';
+  if (/[\u4e00-\u9fff]線|特急|快線|快鐵|liner|express|KTX/i.test(s)) return 'transit'; // 只寫路線名：「銀座線」「京成 Skyliner」。放在自駕後面，「自駕走海線」才不會被當成搭車
   return /步行|走路|散步|徒步/.test(s) ? 'walking' : '';
 }
 
@@ -193,6 +201,11 @@ function placeQuery(trip, name) {
   return /[、,，\/／&＋+]/.test(region) || place.indexOf(region) !== -1 ? place : region + ' ' + place;
 }
 
+// 有任何一站不在台灣，就當成出國
+function isAbroad(points) {
+  return points.some(function (p) { return !isInTaiwanBBox(p.lat, p.lng); });
+}
+
 // 依行程順序攤平。day 從 1 起算、slot 是當天第幾個（從 0）、n 是全程編號——總覽、卡片、兩種地圖都用這個號碼
 function collectPoints(trip) {
   var pts = [];
@@ -323,6 +336,7 @@ if (typeof module !== 'undefined' && module.exports) {
     escapeHTML: escapeHTML,
     buildNavLink: buildNavLink,
     buildMapAppLinks: buildMapAppLinks,
+    buildSearchLink: buildSearchLink,
     travelModeOf: travelModeOf,
     buildDirLink: buildDirLink,
     buildDayRoute: buildDayRoute,
@@ -332,6 +346,7 @@ if (typeof module !== 'undefined' && module.exports) {
     inferTimezone: inferTimezone,
     gcj02ToWgs84: gcj02ToWgs84,
     placeQuery: placeQuery,
+    isAbroad: isAbroad,
     collectPoints: collectPoints,
     pickBaseLayers: pickBaseLayers,
     initTravelMap: initTravelMap,

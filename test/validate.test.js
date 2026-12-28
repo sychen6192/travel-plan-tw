@@ -135,9 +135,9 @@ test('鐵路開賣日：週六是 29 天前、週日是 30 天前，寫錯會提
       t.startDate = start;
       t.days = [0, 1, 2].slice(0, days || 3).map(function (i) { return Object.assign({}, t.days[i], { date: p.addDays(start, i) }); });
       t.reminders = [reminder];
-    }).warnings.filter(function (w) { return /leadDays 要寫|補上 date/.test(w); });
+    }).warnings.filter(function (w) { return /leadDays 要寫|補上/.test(w); });
   }
-  var ticket = function (more) { return Object.assign({ item: '高鐵早鳥票', leadDays: 28, opens: true }, more); };
+  var ticket = function (more) { return Object.assign({ item: '高鐵早鳥票', leadDays: 28, time: '00:00', opens: true }, more); };
   // 2027-03-12 是週五
   assert.deepStrictEqual(rail('2027-03-12', ticket()), []);
   assert.match(rail('2027-03-13', ticket())[0], /2027-03-13（週六）.*2027-02-12（週五）.*要寫 29/);
@@ -146,6 +146,7 @@ test('鐵路開賣日：週六是 29 天前、週日是 30 天前，寫錯會提
   assert.match(rail('2027-03-15', ticket({ leadDays: 30 }))[0], /2027-02-15 開放，leadDays 要寫 28/);
   assert.match(rail('2027-03-12', ticket({ item: '高鐵回程票' }))[0], /補上 date/);
   assert.deepStrictEqual(rail('2027-03-12', ticket({ item: '高鐵 3/12 去程、3/14 回程' })), [], '來回寫在同一條');
+  assert.match(rail('2027-03-12', ticket({ time: undefined }))[0], /零點就開賣.*"time": "00:00"/);
   assert.deepStrictEqual(rail('2027-03-13', { item: '高鐵早鳥最後購買日', leadDays: 5 }), [], '不是開放日就不管');
   assert.deepStrictEqual(rail('2027-03-13', { item: '預約奇美博物館', leadDays: 14, opens: true }), [], '不是鐵路就不管');
 });
@@ -153,6 +154,19 @@ test('鐵路開賣日：週六是 29 天前、週日是 30 天前，寫錯會提
 test('待辦的 date 是用到票的日子，寫成處理的日子會提醒', function () {
   var out = patched(function (t) { t.reminders[0].date = p.addDays(t.startDate, -28); });
   assert.ok(has(out.warnings, /reminders\[0\].*不在行程期間/));
+});
+
+test('待辦的 time 看不懂會提醒', function () {
+  assert.ok(has(patched(function (t) { t.reminders[0].time = '一大早'; }).warnings, /reminders\[0\].*time「一大早」看不懂/));
+});
+
+test('票券種類認不得或沒寫，會提醒可以選哪些', function () {
+  function kinds(kind) {
+    return patched(function (t) { t.transport.candidates[0].kind = kind; }).warnings.filter(function (w) { return /kind/.test(w); });
+  }
+  assert.match(kinds('plane')[0], /「plane」認不得.*flight、hsr/);
+  assert.match(kinds(undefined)[0], /沒寫 kind/);
+  assert.deepStrictEqual(kinds('car'), []);
 });
 
 test('leadDays 不能是負數或小數', function () {

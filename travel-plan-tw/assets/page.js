@@ -76,14 +76,14 @@
       var wait = daysBetween(today, trip.startDate);
       if (wait > 0) panel.appendChild(make('p', '還有 ' + wait + ' 天出發'));
     } else {
-      var stops = all('.stop[data-start]', day);
+      var stops = all('.line > [data-start]', day); // 行程點和已訂的班次
       var here = stops.filter(function (s) { return min >= +s.dataset.start && min <= +s.dataset.end; }).pop();
       var next = stops.filter(function (s) { return +s.dataset.start > min; })[0];
       if (here) here.classList.add('is-now');
       panel.appendChild(make('p', '旅途第 ' + index + ' 天'));
-      [['現在', here], ['下一站', next]].forEach(function (x) {
+      [['現在', here], ['接下來', next]].forEach(function (x) {
         if (!x[1]) return;
-        var a = make('a', x[0] + '：' + x[1].querySelector('.stop__time b').textContent + ' ' + x[1].querySelector('.stop__name').textContent);
+        var a = make('a', x[0] + '：' + x[1].querySelector('.card b').textContent + ' ' + x[1].querySelector('h4').textContent);
         a.href = '#' + x[1].id;
         panel.appendChild(a);
       });

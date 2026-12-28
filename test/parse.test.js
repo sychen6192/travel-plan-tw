@@ -113,6 +113,15 @@ test('看不懂或語意比「每週」窄的一律回 null，不誤殺', functi
   });
 });
 
+test('saysWhichDays：看得出是查過沒有公休，還是只抄了幾點開', function () {
+  ['週二休', '無休', '全年無休', '除夕休', '每日 10:00–18:00', '週一至週五 09:00–17:00', '全天開放', '24 小時', '不定休'].forEach(function (s) {
+    assert.ok(p.saysWhichDays(s), s);
+  });
+  ['10:00–18:00', '08:30–18:30（最後入館 17:30）', '11:00–14:00、17:00–21:00（14:00–17:00 休息）', ''].forEach(function (s) {
+    assert.ok(!p.saysWhichDays(s), s);
+  });
+});
+
 test('hoursOn：平日假日營業時間不同時，用當天那一組', function () {
   var s = '週一至週五 11:00–14:00，週六日 10:00–21:00';
   assert.deepStrictEqual(p.hoursOn(s, 3), [[660, 840]]);

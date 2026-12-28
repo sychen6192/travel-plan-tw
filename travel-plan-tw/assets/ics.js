@@ -95,9 +95,16 @@ function buildICS(trip) {
   }
   function localTime(time, tz) { return tz && tz !== 'Asia/Taipei' ? '當地時間 ' + time : ''; }
 
+  // 開賣搶票，當天早上才提醒就太晚了。知道幾點開賣：排成那個時間的事件，半小時前響（零點開賣的會在前一晚 23:30 響）；
+  // 不知道幾點：前一晚九點和當天早上九點各響一次。出發前人在台灣，時間一律當台灣時間
   computeReminders(trip.startDate, trip.reminders).forEach(function (r) {
-    var text = (r.opens ? '今天開放：' : '最晚今天：') + r.item;
-    add('todo', r.item, text, allDay(r.deadline), alarm('PT9H', text));
+    if (r.opens && r.time) {
+      var open = parse.parseStart(r.time), name = '開放訂票：' + r.item;
+      add('todo', r.item, name, timed(r.deadline, [open, open + 15], 'Asia/Taipei'), alarm('-PT30M', name));
+      return;
+    }
+    var text = (r.opens ? '今天開放：' : '最晚今天' + (r.time ? ' ' + r.time : '') + '：') + r.item;
+    add('todo', r.item, text, allDay(r.deadline), (r.opens ? alarm('-PT3H', '明天開放：' + r.item) : []).concat(alarm('PT9H', text)));
   });
 
   ((trip.transport && trip.transport.booked) || []).forEach(function (t) {
@@ -126,7 +133,7 @@ function buildICS(trip) {
       var tr = s.transport || {};
       var more = describe([
         s.review, localTime(s.time, tz),
-        tr.mode ? '交通：' + [tr.mode, tr.fare, tr.duration].filter(Boolean).join('・') : '',
+        tr.mode ? '交通：' + (tr.from ? '從' + tr.from + '過去，' : '') + [tr.mode, tr.fare, tr.duration].filter(Boolean).join('・') : '',
         s.ticketPrice ? '門票：' + s.ticketPrice : '',
         hasCoord ? '導航：' + map.buildNavLink(s.lat, s.lng, s.name) : '',
       ]);

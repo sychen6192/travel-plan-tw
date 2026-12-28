@@ -106,7 +106,21 @@ test('待辦是全日事件：不佔時段、當天早上九點提醒', function
   assert.match(hotel, /SUMMARY:最晚今天：訂住宿/);
   assert.match(hotel, /TRANSP:TRANSPARENT/);
   assert.match(hotel, /BEGIN:VALARM[\s\S]*TRIGGER:PT9H[\s\S]*END:VALARM/);
+  assert.strictEqual(hotel.split('BEGIN:VALARM').length, 2);
   assert.match(es.filter(function (e) { return /早鳥/.test(e); })[0], /SUMMARY:今天開放：高鐵早鳥票/);
+});
+
+test('開賣搶票：知道幾點就排成那個時間、半小時前提醒；不知道就前一晚和當天早上各提醒一次', function () {
+  var t = trip();
+  t.reminders = [{ item: '高鐵早鳥票', leadDays: 28, time: '00:00', opens: true }, { item: '展望台門票', leadDays: 14, opens: true }];
+  var es = events(ics.buildICS(t));
+  var rail = es.filter(function (e) { return /早鳥/.test(e); })[0];
+  assert.match(rail, /DTSTART:20261008T160000Z\r\nDTEND:20261008T161500Z/, '台灣 10/9 零點');
+  assert.match(rail, /SUMMARY:開放訂票：高鐵早鳥票/);
+  assert.match(rail, /TRIGGER:-PT30M/);
+  var tower = es.filter(function (e) { return /展望台/.test(e); })[0];
+  assert.match(tower, /TRIGGER:-PT3H[\s\S]*TRIGGER:PT9H/);
+  assert.match(tower, /DESCRIPTION:明天開放：展望台門票/);
 });
 
 test('有寫時間的餐廳也進行事曆，沒寫時間的不進', function () {

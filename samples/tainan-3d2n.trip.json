@@ -47,7 +47,7 @@
       { "label": "住宿兩晚", "amount": "NT$3,400 起", "note": "中價位雙人房，兩人分攤" },
       { "label": "門票", "amount": "NT$330–370", "note": "赤崁樓、安平古堡、安平樹屋、臺南國家美術館" },
       { "label": "吃喝", "amount": "約 NT$2,000", "note": "小吃和夜市" },
-      { "label": "市內交通", "amount": "約 NT$400", "note": "沙崙線來回 NT$74、公車、兩趟計程車分攤" }
+      { "label": "市內交通", "amount": "約 NT$500", "note": "沙崙線來回 NT$74、公車、四趟計程車兩人分攤" }
     ],
     "total": "約 NT$8,000–9,000／人",
     "note": "兩人同行，不含伴手禮。房價和早鳥折扣會浮動"
@@ -62,7 +62,7 @@
   ],
   "reminders": [
     { "item": "訂住宿，週末房價比平日高，先挑可以免費取消的", "leadDays": 45 },
-    { "item": "高鐵 3/12 去程、3/14 回程（早鳥票限量）", "leadDays": 28, "opens": true },
+    { "item": "高鐵 3/12 去程、3/14 回程（早鳥票限量）", "leadDays": 28, "time": "00:00", "opens": true },
     { "item": "確認安平古堡幾點開門，兩個官方頁面寫的不一樣", "leadDays": 7 },
     { "item": "看店家社群有沒有臨時公休：阿堂鹹粥、葉家小卷米粉、莉莉水果店", "leadDays": 3 }
   ],
@@ -80,6 +80,7 @@
           "lng": 120.2025,
           "review": "先看龜形石座馱著的九座御碑，再上文昌閣。大修到 2025 年底才完工，現在樓閣都看得到",
           "openingHours": "08:30–21:30（售票到 21:00）",
+          "closedDays": "除夕休",
           "ticketPrice": "全票 NT$70",
           "officialUrl": "https://historic.tainan.gov.tw/index.php?option=module&lang=cht&task=pageinfo&id=46&index=3",
           "transport": { "mode": "台鐵沙崙線＋公車 103 路", "duration": "約 60 分鐘", "fare": "NT$37＋NT$18" }
@@ -92,6 +93,7 @@
           "lng": 120.2023,
           "review": "1932 年開的百貨，指針式電梯還在載客。頂樓留著神社和空襲的彈痕，走一圈再下樓挑伴手禮",
           "openingHours": "11:00–21:00",
+          "closedDays": "無休",
           "ticketPrice": "免門票",
           "officialUrl": "https://www.hayashi.com.tw/",
           "transport": { "mode": "步行", "duration": "約 15 分鐘" }
@@ -156,6 +158,7 @@
           "lng": 120.1606,
           "review": "四百年前荷蘭人蓋的熱蘭遮城，外牆的紅磚還在。上瞭望塔看安平港，再繞去看剛修好的南牆",
           "openingHours": "08:30–17:30",
+          "closedDays": "除夕休",
           "ticketPrice": "全票 NT$70",
           "officialUrl": "https://historic.tainan.gov.tw/index.php?option=module&lang=cht&task=pageinfo&id=58&index=2",
           "transport": { "mode": "計程車", "duration": "約 15 分鐘", "fare": "約 NT$200" }
@@ -168,6 +171,7 @@
           "lng": 120.1598,
           "review": "榕樹的根把整排舊倉庫包起來，沿著木棧道可以走到樹冠旁邊。一張票看兩個館",
           "openingHours": "08:30–17:30",
+          "closedDays": "除夕休",
           "ticketPrice": "全票 NT$70",
           "officialUrl": "https://historic.tainan.gov.tw/index.php?option=module&lang=cht&task=pageinfo&id=1061&index=2",
           "transport": { "mode": "步行", "duration": "約 6 分鐘" }
@@ -201,7 +205,7 @@
           "meal": "午餐",
           "time": "13:00–13:50",
           "place": "周氏蝦捲總店",
-          "hours": "10:00–21:00",
+          "hours": "10:00–21:00，無休",
           "dishes": [
             { "name": "炸蝦捲（2 條）", "price": "NT$90" },
             { "name": "擔仔麵", "price": "NT$55" }

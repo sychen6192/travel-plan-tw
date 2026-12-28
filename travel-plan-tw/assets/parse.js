@@ -61,6 +61,10 @@ function minutes(h, m) {
   return +h <= 29 && +m < 60 ? +h * 60 + +m : null; // 29:59 為止：日本店家會寫 26:00 表示隔天兩點
 }
 
+function clock(min) {
+  return ('0' + Math.floor(min / 60) % 24).slice(-2) + ':' + ('0' + min % 60).slice(-2);
+}
+
 // 「08:30–21:30」「05:00–12:30、17:00–22:30」→ [[分,分],…]；跨夜（22:00–02:00）自動 +24h
 function parseTimeRanges(str) {
   var out = [], m, re = /(\d{1,2}):(\d{2})\s*[–至到]\s*(\d{1,2}):(\d{2})/g, s = normalize(str);
@@ -224,6 +228,13 @@ function parseWeekdaySpec(str) {
   return listed.length && listed.length < 7 && !general ? { listed: listed } : null;
 }
 
+// 有沒有交代哪幾天開：公休、無休、每日、平日、星期幾、全天開放都算。只寫「11:00–20:00」看不出是查過沒有公休，還是忘了查
+function saysWhichDays(str) {
+  var clauses = parseClauses(str);
+  return clauses.never || /全天|全年|年中|24\s*(?:小時|h)|隨時/i.test(normalize(str))
+    || clauses.some(function (c) { return c.days || (c.closed && !c.ranges.length); });
+}
+
 // 某個星期幾適用的營業時段。有指定那天的寫法就用它，否則用不分日子的；都沒有、或那天另有規定但沒講完整，回 []
 function hoursOn(str, weekday) {
   var specific = [], general = [], partial = false;
@@ -242,6 +253,7 @@ module.exports = {
   daysBetween: daysBetween,
   weekdayIndex: weekdayIndex,
   normalize: normalize,
+  clock: clock,
   parseTimeRanges: parseTimeRanges,
   parseStart: parseStart,
   parseRange: parseRange,
@@ -250,5 +262,6 @@ module.exports = {
   dayRanges: dayRanges,
   mealRange: mealRange,
   parseWeekdaySpec: parseWeekdaySpec,
+  saysWhichDays: saysWhichDays,
   hoursOn: hoursOn,
 };

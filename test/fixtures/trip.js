@@ -11,7 +11,7 @@ module.exports = function fullTrip() {
     preTrip: {
       weather: { summary: '10 月台南約 24–30°C', alerts: '秋季仍可能有颱風，出發前三天留意中央氣象署警特報' },
       packing: ['薄外套', '好走的鞋'],
-      entry: '國內旅遊免證件，記得帶健保卡',
+      entry: '帶健保卡，買敬老票要身分證',
       payment: '夜市多數只收現金',
       apps: ['Google 地圖', '台灣高鐵 T Express'],
       ticketTip: '高鐵早鳥 28 天前開賣',
@@ -20,7 +20,7 @@ module.exports = function fullTrip() {
     },
     transport: {
       booked: [{
-        kind: 'hsr', label: '台北 → 台南', code: '0837 班次', date: '2026-10-10', time: '08:31–10:15', note: '第 5 車',
+        kind: 'hsr', label: '台北 → 台南', code: '0837 班次', date: '2026-10-10', time: '06:30–08:15', note: '第 5 車',
         actionLink: { url: 'https://www.thsrc.com.tw/', label: '高鐵官網' },
       }],
       candidates: [{
@@ -39,7 +39,7 @@ module.exports = function fullTrip() {
     budget: { items: [{ label: '高鐵來回', amount: '約 NT$2,700', note: '早鳥 8 折' }], total: '約 NT$11,000／人', note: '兩人同行、不含購物' },
     tips: ['牛肉湯熱門店早上六點就開始排'],
     reminders: [
-      { item: '高鐵早鳥票', date: '2026-10-10', leadDays: 29, opens: true },
+      { item: '高鐵早鳥票', date: '2026-10-10', leadDays: 29, time: '00:00', opens: true },
       { item: '預約赤崁樓夜間導覽', leadDays: 7 },
     ],
     dataSources: [{ name: '某地圖 skill', scope: '路線規劃' }],
@@ -65,11 +65,11 @@ module.exports = function fullTrip() {
         transport: { mode: '步行', duration: '約 10 分鐘', fare: '免費', actionLink: { url: 'https://example.com/walk', label: '散步地圖' } },
         needsBooking: true, leadDays: 7,
       }, {
-        period: 'noon', name: '林百貨', time: '14:00–15:30', lat: 22.992, lng: 120.1993, openingHours: '11:00–21:00',
+        period: 'noon', name: '林百貨', time: '14:00–15:30', lat: 22.992, lng: 120.1993, openingHours: '11:00–21:00', closedDays: '無休',
         transport: { mode: '公車 103 路', duration: '約 12 分鐘', fare: 'NT$18' },
       }, {
         period: 'evening', name: '花園夜市', time: '18:30–21:00', lat: 23.0117, lng: 120.2006, closedDays: '只開週四、五、六、日',
-        transport: { mode: '計程車', duration: '約 10 分鐘', fare: '約 NT$150' },
+        transport: { from: '旅館', mode: '計程車', duration: '約 10 分鐘', fare: '約 NT$150' },
       }],
       dining: [
         { meal: '宵夜', time: '21:30', place: '阿川鹹酥雞', dishes: [{ name: '鹹酥雞', price: 'NT$80' }] },

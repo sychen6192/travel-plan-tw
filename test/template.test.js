@@ -41,7 +41,7 @@ b.THEMES.forEach(function (theme) {
     var c = palette(theme), pairs = [
       ['--text', '--bg'], ['--text', '--bg-card'], ['--text', '--accent-soft'],
       ['--text-dim', '--bg'], ['--text-dim', '--bg-card'], ['--text-dim', '--accent-soft'],
-      ['--accent', '--bg'], ['--accent', '--bg-card'], ['--accent-ink', '--accent'],
+      ['--accent', '--bg'], ['--accent', '--bg-card'], ['--accent', '--accent-soft'], ['--accent-ink', '--accent'],
       ['--ok', '--ok-soft'], ['--ok', '--bg'], ['--warn', '--warn-soft'], ['--warn', '--bg-card'],
       ['--hero-ink', '--hero'], ['--hero', '--hero-ink'],
     ];
