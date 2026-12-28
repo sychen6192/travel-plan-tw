@@ -36,7 +36,7 @@ npm run e2e                   # 真瀏覽器實測，要先裝的套件寫在 te
 
 ## 發版
 
-版本號有五處要一致：`.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`、`package.json`、`SKILL.md` 的 `metadata.version`、`CHANGELOG.md` 最上面那段（`repo.test.js` 會對）。改完推一個 `v2.0.0` 這樣的標籤，`release.yml` 會打包 skill 附到 GitHub Release。
+版本號有五處要一致：`.claude-plugin/plugin.json`、`.claude-plugin/marketplace.json`、`package.json`、`SKILL.md` 的 `metadata.version`、`CHANGELOG.md` 最上面那段（`repo.test.js` 會對）。改完合併到 main，到 Actions → release 按 Run workflow，`release.yml` 會打標籤、打包 skill 附到 GitHub Release；在電腦上推 `v2.0.0` 這樣的標籤也一樣。雲端工作階段推不了標籤，要請使用者按。
 
 ## 文件分層
 

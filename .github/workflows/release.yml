@@ -1,7 +1,10 @@
-# 推一個 v2.0.0 這樣的標籤，就會打包 skill 並附到 GitHub Release。版本說明取自 CHANGELOG.md。
+# 發佈新版：版本號改好、合併到 main 之後，到 Actions → release 按 Run workflow。
+# 會照 package.json 的版本號打標籤、打包 skill，附到 GitHub Release；版本說明取自 CHANGELOG.md。
+# 在電腦上推 v2.0.0 這樣的標籤，效果一樣。
 name: release
 
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
@@ -16,8 +19,14 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 22
-      - name: 標籤要跟版本號一致
-        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: 只從 main 或版本號相符的標籤發佈
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF" != refs/heads/main ] && [ "$GITHUB_REF" != "refs/tags/$TAG" ]; then
+            echo "::error::package.json 是 $TAG，只能從 main 或 $TAG 標籤發佈，現在是 $GITHUB_REF"
+            exit 1
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
       - run: node --test test/*.test.js
       - name: 打包（最上層是 skill 資料夾，claude.ai 才收）
         run: |
@@ -27,5 +36,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          awk -v v="${GITHUB_REF_NAME#v}" '/^## /{on = index($0, "[" v "]") > 0; next} on' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" travel-plan-tw.zip travel-plan-tw.skill --title "$GITHUB_REF_NAME" --notes-file notes.md
+          awk -v v="${TAG#v}" '/^## /{on = index($0, "[" v "]") > 0; next} on' CHANGELOG.md > notes.md
+          gh release create "$TAG" travel-plan-tw.zip travel-plan-tw.skill --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md
