@@ -206,10 +206,12 @@ var LAST_ENTRY = new RegExp('^[\\s、]*((?:最[後晚終]' + ENTER + '(?:時間)
   + '|(\\d{1,2}):(\\d{2})\\s*(?:以?後)?\\s*(?:停止|截止|最[後晚終])' + ENTER + ')');
 
 // 中場休息那一段只准有這些字。「館內餐廳 14:00–17:00 休息」休的是別的地方
-var REST_ONLY = /^(?:[\s、\d:–至到]|營業|開放|每?週|平日|週末|例?假日|每[日天]|[一二三四五六日天]|中場|中間|[中下]午|午間?|休息?|時間|為|是)*$/;
+var REST_ONLY = /^(?:[\s、\d:–至到]|營業|開放|每?週|平日|週末|例?假日|每[日天]|[一二三四五六日天]|中場|中間|[中下]午|午間?|休息?|時間|為|是|[半兩個]|小時|分鐘)*$/;
 
 // 「中場休息」「午休」「下午休息」講的是一天裡的哪一段，不是哪一天
 var PAUSE_SRC = '(?:[為是]\\s*)?(?:中場|中間|[中下]午|午間?)?';
+// 後面接著寫的時間就是在休息：「午休時間 12:00–13:30」「中午休息一小時–12:00–13:00」
+var REST_AT = /(?:休息時間|[中午間場]休息?(?:時間)?)(?:\s*[\d.一二兩半]+\s*個?半?(?:小時|分鐘))?[\s:–]*$/;
 var BEFORE_PAUSE = new RegExp('^' + PAUSE_SRC + '$'), PAUSE = new RegExp('^[\\s、]*' + PAUSE_SRC.slice(0, -1) + '\\s*休息?(?:時間)?[\\s、:]*$');
 
 // 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, extra, narrow, partial, until, rests, entry}。
@@ -223,6 +225,7 @@ function parseClauses(str) {
     .replace(/非例?假日/g, '平日')
     .replace(/[遇逢]到?例?假日/g, '遇〔假〕')
     .replace(/(?:國定|連續)假日|連假/g, '〔假〕')
+    .replace(new RegExp('([中午間場]休息?(?:時間)?)\\s*[(（]\\s*(' + TIME_SRC + ')\\s*[)）]', 'g'), '$1 $2') // 「中午休息（12:00–13:00）」
     // 「每週一（遇國定假日除外）休館」夾在中間的括號拆掉，星期和「休」才連得起來
     .replace(new RegExp('[(（]([^()（）]*〔假〕[^()（）]*)[)）](?=\\s*(?:' + CLOSE_SRC + '))', 'g'), '$1');
   var tokenRe = new RegExp('(' + TIME_SRC + ')|(' + DAYSET_SRC + ')|(無\\S{0,2}休|不休|沒有?公休)|(' + CLOSE_SRC + ')|(' + ALWAYS_SRC + ')|(營業|開放|開市)', 'gi');
@@ -271,7 +274,7 @@ function parseClauses(str) {
           cur.only = true;
           if (/假日/.test(m[2])) out.holiday = true; // 「只開假日」碰到連假，平日也會開
         }
-      } else if (m[1] && cur.closed && /(?:休息時間|[中午間場]休息?)[\s:]*$/.test(before)) { // 「平日中場休息 14:00–17:00」：只休那段
+      } else if (m[1] && cur.closed && REST_AT.test(before)) { // 「平日中場休息 14:00–17:00」：只休那段
         cur.closed = false;
         cur.rests = cur.rests.concat(parseTimeRanges(m[1]));
       } else if (m[1]) {
