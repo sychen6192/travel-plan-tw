@@ -43,11 +43,24 @@ function normalize(str) {
     .replace(/：/g, ':')
     .replace(/[~〜～\-‐‑‒–—―─−－]/g, '–')
     .replace(/(\d{1,2})\s*點半/g, '$1:30')
+    .replace(/(\d{1,2})\s*點\s*(\d{1,2})\s*分/g, function (_, h, m) { return h + ':' + ('0' + m).slice(-2); })
     .replace(/(\d{1,2})\s*點(?!\s*\d)/g, '$1:00')
-    .replace(/(上午|早上|清晨|凌晨|中午|下午|傍晚|晚上|晚間)\s*(\d{1,2}):(\d{2})/g, function (_, w, h, m) {
-      return to24(+h, /下午|傍晚|晚/.test(w) ? 'pm' : w === '中午' && +h < 11 ? 'pm' : w === '中午' ? '' : 'am') + ':' + m;
+    .replace(/(上午|早上|清晨|凌晨|中午|下午|傍晚|晚上|晚間)\s*(\d{1,2}):(\d{2})((?:[\s、，,\/和及–至到]*\d{1,2}:\d{2})*)/g, function (_, w, h, m, more) {
+      var from = /晚/.test(w) && +h === 12 ? 24 : to24(+h, /下午|傍晚|晚/.test(w) ? 'pm' : w === '中午' && +h < 11 ? 'pm' : w === '中午' ? '' : 'am');
+      var last = +(from + m);
+      // 「下午 5:00–9:00」後面那個也是下午；「晚上 10:00–2:00」加了十二小時還是比較早，那是隔天
+      return from + ':' + m + more.replace(/(\d{1,2}):(\d{2})/g, function (_, h, m) {
+        if (+h <= 12 && +(h + m) <= last && +(h + m) + 1200 > last) h = +h + 12;
+        last = +(h + m);
+        return h + ':' + m;
+      });
     })
-    .replace(/(\d{1,2}):(\d{2})\s*(am|pm)/gi, function (_, h, m, ap) { return to24(+h, ap.toLowerCase()) + ':' + m; })
+    .replace(/(?:(\d{1,2}):(\d{2})(\s*[–至到]\s*))?(\d{1,2}):(\d{2})\s*(am|pm)/gi, function (_, h, m, to, h2, m2, ap) {
+      var end = to24(+h2, ap.toLowerCase());
+      // 「5:30–9:30 PM」兩個都是下午；「11:30–2:00 PM」前面那個加了十二小時就比結束晚，是上午
+      var late = to && /pm/i.test(ap) && +h < 12 && +(h + m) + 1200 < +(end + m2);
+      return (to ? (late ? +h + 12 : h) + ':' + m + to : '') + end + ':' + m2;
+    })
     .replace(/翌日?|隔[天日]|次日/g, '');
 }
 
