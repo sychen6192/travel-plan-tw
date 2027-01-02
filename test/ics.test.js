@@ -175,6 +175,25 @@ test('出國行程裡的當地火車用目的地時區', function () {
   assert.match(events(ics.buildICS(t))[0], /DTSTART:20270312T000000Z/);
 });
 
+test('出國行程在台灣的那一段用台灣時間：去機場的高鐵和台鐵、桃園機場報到', function () {
+  var t = tokyo();
+  t.timezone = 'Asia/Bangkok';
+  t.days[0].slots = [{ name: '桃園機場', time: '09:00–11:30', lat: 25.0766, lng: 121.2322 }, { name: '大皇宮', time: '15:30–17:00', lat: 13.75, lng: 100.4914 }];
+  t.transport = { booked: [{ kind: 'tra', label: '彰化 → 台中', date: '2027-03-12', time: '06:10–06:28' }, { kind: 'hsr', label: '台中 → 桃園', date: '2027-03-12', time: '07:25–08:05' }] };
+  var es = events(ics.buildICS(t));
+  assert.match(es[0], /DTSTART:20270311T221000Z/, '台灣 06:10');
+  assert.match(es[1], /DTSTART:20270311T232500Z/, '台灣 07:25');
+  assert.match(es[2], /DTSTART:20270312T010000Z/, '台灣 09:00');
+  assert.match(es[3], /DTSTART:20270312T083000Z/, '曼谷 15:30');
+  es.slice(0, 3).forEach(function (e) { assert.doesNotMatch(e, /當地時間/); });
+});
+
+test('舊版頁面的新幹線寫成 hsr，還是用日本時間', function () {
+  var t = tokyo();
+  t.transport = { booked: [{ kind: 'hsr', label: '新幹線 東京 → 京都', date: '2027-03-12', time: '09:00–11:15' }] };
+  assert.match(events(ics.buildICS(t))[0], /DTSTART:20270312T000000Z/);
+});
+
 test('icsEscape：逗號分號換行都跳脫', function () {
   assert.strictEqual(ics.icsEscape('a,b;c\nd'), 'a\\,b\\;c\\nd');
 });

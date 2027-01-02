@@ -39,6 +39,11 @@ function timezoneOf(trip, day) {
   return isTimezone(tz) ? tz : '';
 }
 
+// 去機場的台鐵、高鐵在台灣跑，跟目的地的時區無關。舊版頁面的新幹線也寫 hsr，所以高鐵還要看站名
+function inTaiwan(t) {
+  return t.kind === 'tra' || (t.kind === 'hsr' && /[台臺][北中南]|南港|板橋|桃園|新竹|苗栗|彰化|雲林|嘉義|左營|高雄/.test(t.label));
+}
+
 // 某個 UTC 時刻在 tz 比 UTC 快幾毫秒
 function offsetAt(utcMs, tz) {
   var p = {};
@@ -111,7 +116,7 @@ function buildICS(trip) {
     if (!parse.isISODate(t.date)) return;
     var name = [t.label, t.code].filter(Boolean).join(' ');
     var day = (trip.days || []).filter(function (d) { return d.date === t.date; })[0];
-    var tz = timezoneOf(trip, day), range = parse.parseRange(t.time);
+    var tz = inTaiwan(t) ? 'Asia/Taipei' : timezoneOf(trip, day), range = parse.parseRange(t.time);
     // 飛機和船可能跨時區，起訖各是哪裡的時間資料裡沒有；換算錯會害人錯過班機，所以放全日事件、時間原樣寫出來
     var crosses = /^(flight|ferry)$/.test(t.kind) && tz !== 'Asia/Taipei';
     if (range && tz && !crosses) {
@@ -130,15 +135,16 @@ function buildICS(trip) {
       var range = ranges[i];
       if (!range || !s.name) return;
       var hasCoord = typeof s.lat === 'number' && typeof s.lng === 'number';
+      var here = hasCoord && map.isInTaiwanBBox(s.lat, s.lng) ? 'Asia/Taipei' : tz; // 出國那天先到桃園機場，人還在台灣
       var tr = s.transport || {};
       var more = describe([
-        s.review, localTime(s.time, tz),
+        s.review, localTime(s.time, here),
         tr.mode ? '交通：' + (tr.from ? '從' + tr.from + '過去，' : '') + [tr.mode, tr.fare, tr.duration].filter(Boolean).join('・') : '',
         s.ticketPrice ? '門票：' + s.ticketPrice : '',
         hasCoord ? '導航：' + map.buildNavLink(s.lat, s.lng, s.name) : '',
       ]);
       if (hasCoord) more.push('GEO:' + s.lat + ';' + s.lng, 'LOCATION:' + icsEscape(map.placeQuery(trip, s.name) || s.name || ''));
-      add('slot', s.name, s.name || '', timed(day.date, range, tz), more);
+      add('slot', s.name, s.name || '', timed(day.date, range, here), more);
     });
     (day.dining || []).forEach(function (m) {
       var range = parse.mealRange(m);
