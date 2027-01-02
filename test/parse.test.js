@@ -133,6 +133,21 @@ test('hoursOn：平日假日營業時間不同時，用當天那一組', functio
   assert.deepStrictEqual(p.hoursOn('週三至週日 11:00–20:00', 1), [], '沒列到的那天不亂猜');
 });
 
+test('hoursOn：星期後面用逗號、斜線、括號隔開的第二段時間，講的還是那幾天', function () {
+  var two = [[690, 840], [1050, 1260]];
+  ['週二至週日 11:30–14:00，17:30–21:00', '週二至週日 11:30–14:00 / 17:30–21:00', '週二至週日 午餐 11:30–14:00，晚餐 17:30–21:00',
+    '週二至週日 11:30–14:00（最後點餐 13:30）、17:30–21:00（最後點餐 20:30），週一休'].forEach(function (s) {
+    assert.deepStrictEqual(p.hoursOn(s, 6), two, s);
+    assert.deepStrictEqual(p.hoursOn(s, 1), [], s + '：週一不在裡面');
+  });
+  assert.deepStrictEqual(p.parseWeekdaySpec('週二至週日 11:30–14:00，17:30–21:00'), { listed: [2, 3, 4, 5, 6, 0] });
+  var weekend = '平日 11:30–14:00，17:30–21:00；週末 11:30–21:00';
+  assert.deepStrictEqual([p.hoursOn(weekend, 3), p.hoursOn(weekend, 0)], [two, [[690, 1260]]]);
+  ['週一 11:00–15:00，其他日 11:00–21:00', '週一 11:00–15:00，其餘 11:00–21:00', '週一 11:00–15:00，平時 11:00–21:00'].forEach(function (s) {
+    assert.deepStrictEqual([p.hoursOn(s, 1), p.hoursOn(s, 4)], [[[660, 900]], [[660, 1260]]], s);
+  });
+});
+
 test('只講一頭的延長時間（週五、六至 20:00）拼不出時段，那天就不判斷，其他天照常', function () {
   ['10:00–18:00（週五、六延長至 20:00）', '10:00–18:00，週五、六至 20:00', '11:00–21:00（週五六 10:30 起）'].forEach(function (str) {
     assert.deepStrictEqual(p.hoursOn(str, 5), [], str);

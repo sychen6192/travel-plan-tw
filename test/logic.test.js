@@ -158,6 +158,12 @@ test('不同日子不同時段，只拿當天的比', function () {
   assert.deepStrictEqual(check([{ name: '館', time: '18:00–19:00', openingHours: hours }]).errors, []);
 });
 
+test('中午、晚上分兩段營業的店，排晚餐不誤殺；兩段中間去還是要擋', function () {
+  var hours = '週二至週日 11:30–14:00，17:30–21:00';
+  assert.deepStrictEqual(check([{ name: '麵店', time: '18:30–20:00', openingHours: hours }]).errors, []);
+  assert.ok(has(check([{ name: '麵店', time: '15:00–16:00', openingHours: hours }]).errors, /麵店.*完全對不上/));
+});
+
 test('午休、跨夜營業、全形時間都不誤殺', function () {
   assert.deepStrictEqual(check([{ time: '10:00–11:00', openingHours: '09:00–17:00（12:00–13:30 休息）' }]).errors, []);
   assert.deepStrictEqual(check([{ time: '22:30–23:30', openingHours: '18:00–02:00' }]).errors, []);

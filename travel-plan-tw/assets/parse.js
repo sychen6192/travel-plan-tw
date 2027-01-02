@@ -169,7 +169,7 @@ function parseClauses(str) {
     .replace(/(?:星期|禮拜)(?=[一二三四五六日天])/g, '週')
     .replace(/(?:國定|連續)假日|連假|[遇逢]到?例?假日/g, '〔假〕');
   var tokenRe = new RegExp('(' + TIME_SRC + ')|(' + DAYSET_SRC + ')|(無\\S{0,2}休|不休|沒有?公休)|(' + CLOSE_SRC + ')|(營業|開放|開市)', 'g');
-  var out = [];
+  var out = [], said = null; // said：上一段時間講的是哪幾天
   s.split(/[，,；;。\n\/／|｜()（）【】]/).forEach(function (piece) {
     var cur = null, last = 0, m;
     function open(at) {
@@ -178,9 +178,13 @@ function parseClauses(str) {
     }
     function close(at) {
       if (!cur) return;
-      var said = piece.slice(cur.from, at);
-      cur.narrow = NARROW.test(said);
-      cur.partial = !cur.ranges.length && /\d:\d{2}/.test(said); // 「週五、六至 20:00」只講了一頭
+      var words = piece.slice(cur.from, at);
+      cur.narrow = NARROW.test(words);
+      cur.partial = !cur.ranges.length && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
+      if (!cur.ranges.length || cur.closed) return;
+      // 「週二至週日 11:30–14:00，17:30–21:00」第二段時間講的還是那幾天；「其他日 11:00–21:00」才是別天
+      if (!cur.days && !/其[他餘]|平[時常]/.test(words)) cur.days = said;
+      said = cur.days;
     }
     open(0);
     tokenRe.lastIndex = 0;
