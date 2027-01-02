@@ -206,6 +206,16 @@ test('全天可參拜的神社，授與所關了照樣去得了', function () {
   assert.deepStrictEqual(check([{ name: '波上宮', time: '17:30–18:30', openingHours: '全天可參拜，授與所 09:00–16:30' }]).errors, []);
 });
 
+test('中場休息的時候去是撲空；跨過休息時間的不擋', function () {
+  var hours = '11:00–21:00（14:00–17:00 休息）';
+  assert.ok(has(check([{ name: '牛肉麵', time: '14:30–16:00', openingHours: hours }]).errors, /牛肉麵.*完全對不上/));
+  assert.ok(has(check([{}], { dining: [{ meal: '午餐', place: '牛肉麵', time: '14:30', hours: hours }] }).errors, /牛肉麵.*完全對不上/));
+  assert.deepStrictEqual(check([{ name: '牛肉麵', time: '12:30–13:30', openingHours: hours }]).errors, []);
+  var museum = check([{ name: '故居', time: '11:00–14:30', openingHours: '09:00–17:00（12:00–13:30 休息）' }]);
+  assert.deepStrictEqual(museum.errors, []);
+  assert.ok(!has(museum.warnings, /打烊|才開/));
+});
+
 test('夜間加開、週五延長、旺季延長，白天和晚上都排得進去', function () {
   [['10:00–12:00', '每日 08:30–18:30，週五、六夜間開放 18:30–21:00'], ['19:00–20:30', '每日 08:30–18:30，週五、六夜間開放 18:30–21:00'],
     ['18:30–20:00', '週二至週日 09:30–17:30，週五延長至 20:30'], ['17:10–17:50', '09:00–17:00（7–8 月延長至 18:00）']].forEach(function (x) {

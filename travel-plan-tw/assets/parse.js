@@ -173,7 +173,10 @@ var EXTRA = /夜間|晚[上間場]|延長|延後|加[開場演]|另[外有]/;
 // 某段期間開得比較晚：「7–8 月延長至 18:00」
 var LATER = /(?:延長|延後|[月季假])\D*[至到]\s*(\d{1,2}):(\d{2})/;
 
-// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, extra, narrow, partial, until}。
+// 中場休息那一段只准有這些字。「館內餐廳 14:00–17:00 休息」休的是別的地方
+var REST_ONLY = /^(?:[\s、\d:–至到]|營業|開放|每?週|平日|週末|例?假日|每[日天]|[一二三四五六日天]|中場|中間|[中下]午|午間?|休息?|時間|為|是)*$/;
+
+// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, extra, narrow, partial, until, rests}。
 // 逗號、句號、括號是硬切點；同一段裡出現新的星期組合、而前一組已經講完（後面接過時間或「休」）也切開，
 // 這樣「週一至週五 09:00–17:00 週六日休」才不會把平日一起算成公休。
 function parseClauses(str) {
@@ -192,7 +195,7 @@ function parseClauses(str) {
   s.split(/[，,；;。\n\/／|｜()（）【】]/).forEach(function (piece) {
     var cur = null, last = 0, m;
     function open(at) {
-      cur = { days: null, ranges: [], closed: false, only: false, open: false, always: false, narrow: false, rest: false, from: at };
+      cur = { days: null, ranges: [], closed: false, only: false, open: false, always: false, narrow: false, rests: [], from: at };
       out.push(cur);
     }
     function close(at) {
@@ -202,9 +205,11 @@ function parseClauses(str) {
       cur.narrow = NARROW.test(words);
       cur.extra = EXTRA.test(words);
       cur.until = later && !cur.days && !cur.ranges.length ? minutes(later[1], later[2]) : null;
-      cur.partial = !cur.ranges.length && !cur.rest && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
+      cur.partial = !cur.ranges.length && !cur.rests.length && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
       // 公休有期間的例外，或只有「部分店家」休，都說不準
       if (cur.closed ? /多半|大多|多數|部[分份]|有[些的]|少數/.test(words) : !/\d:\d/.test(words) && EXCEPT.test(words.replace(/〔假〕/g, ''))) out.unsure = true;
+      if (cur.rests.length && !cur.days) cur.days = said;
+      if (!REST_ONLY.test(words)) cur.rests = [];
       if (!cur.ranges.length || cur.closed) return;
       // 「週二至週日 11:30–14:00，17:30–21:00」第二段時間講的還是那幾天；「其他日 11:00–21:00」才是別天
       if (!cur.days && !/其[他餘]|平[時常]/.test(words)) cur.days = said;
@@ -225,15 +230,14 @@ function parseClauses(str) {
         }
       } else if (m[1] && cur.closed && /(?:休息時間|[中午間場]休息?)[\s:]*$/.test(before)) { // 「平日中場休息 14:00–17:00」：只休那段
         cur.closed = false;
-        cur.rest = true;
+        cur.rests = cur.rests.concat(parseTimeRanges(m[1]));
       } else if (m[1]) {
         if (cur.closed && cur.days) split(); // 「週二公休 11:00–20:00」：後面講的是其他天
         cur.ranges = cur.ranges.concat(parseTimeRanges(m[1]));
       } else if (m[3]) out.never = true;
       else if (m[4] && cur.ranges.length && !piece.slice(last, m.index).trim()
         && !/^[公店定固]/.test(m[4]) && !/^(?:日|\s*:|週|平日|假日)/.test(after)) { // 「12:00–13:00 休息」：只休那段
-        cur.ranges = cur.ranges.slice(0, -1);
-        cur.rest = true;
+        cur.rests.push(cur.ranges.pop());
       } else if (m[4]) {
         if (cur.ranges.length) split(); // 「09:00–17:00、除夕休」「10:00–18:00 公休：週一」：休的是另外講的那天
         cur.closed = true;
@@ -280,12 +284,20 @@ function saysWhichDays(str) {
     || clauses.some(function (c) { return c.days || (c.closed && !c.ranges.length); });
 }
 
+// 扣掉中場休息：11:00–21:00 扣掉 14:00–17:00，剩 11:00–14:00 和 17:00–21:00
+function cut(ranges, rest) {
+  return ranges.reduce(function (out, r) {
+    return out.concat(r[0] < rest[0] && rest[1] < r[1] ? [[r[0], rest[0]], [rest[1], r[1]]] : [r]);
+  }, []);
+}
+
 // 某個星期幾適用的營業時段。有指定那天的寫法就用它，否則用不分日子的；都沒有、或那天另有規定但沒講完整，回 []。
 // 「全天可參拜，授與所 09:00–16:30」寫的是櫃台的時間，人隨時進得去，也回 []
 function hoursOn(str, weekday) {
-  var specific = [], general = [], extra = [], until = null, unsure = false;
+  var specific = [], general = [], extra = [], rests = [], until = null, unsure = false;
   parseClauses(str).forEach(function (c) {
-    if (c.closed || (c.days && c.days.indexOf(weekday) === -1)) return; // 「14:00–17:00 休息」是中場休息，不是營業時間
+    if (c.closed || (c.days && c.days.indexOf(weekday) === -1)) return;
+    rests = rests.concat(c.rests);
     if (c.always || (c.days && c.partial)) unsure = true;
     until = c.until || until;
     if (!c.days) general = general.concat(c.ranges);
@@ -295,7 +307,7 @@ function hoursOn(str, weekday) {
   if (unsure) return [];
   var out = specific.length ? specific : general, last = out[out.length - 1];
   if (last && until > last[1]) out = out.concat([[last[0], until]]); // 那天是不是旺季不一定看得出來，兩種都算有開
-  return out.concat(extra);
+  return rests.reduce(cut, out.concat(extra));
 }
 
 module.exports = {
