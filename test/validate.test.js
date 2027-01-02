@@ -211,6 +211,10 @@ test('標題寫的天數跟實際天數不同', function () {
   assert.ok(has(patched(function (t) { t.title = '台南五天四夜'; }).warnings, /標題寫 5 天.*3 天/));
   assert.ok(!has(patched(function (t) { t.title = '10 月 5 日出發的台南行'; }).warnings, /標題寫/));
   assert.ok(!has(patched(function (t) { t.title = '台南三天兩夜'; }).warnings, /標題寫/));
+  ['北海道十二天', '北海道十二日遊', '北海道十二日十一夜'].forEach(function (title) {
+    assert.ok(has(patched(function (t) { t.title = title; }).warnings, /標題寫 12 天.*3 天/), title + '：十二不是二');
+  });
+  assert.ok(has(patched(function (t) { t.title = '環島二十天'; }).warnings, /標題寫 20 天/));
 });
 
 test('一日遊不催住宿；每晚都寫了住哪也不催', function () {

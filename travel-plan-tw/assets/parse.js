@@ -359,6 +359,7 @@ module.exports = {
   parseTimeRanges: parseTimeRanges,
   parseStart: parseStart,
   parseRange: parseRange,
+  zhNumber: zhNumber,
   parseDurationMinutes: parseDurationMinutes,
   mealWindow: mealWindow,
   dayRanges: dayRanges,

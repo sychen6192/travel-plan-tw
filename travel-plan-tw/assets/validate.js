@@ -33,12 +33,10 @@ function eachSlot(t, fn) {
 
 // —— 整趟 ——
 
-var ZH_NUM = { '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9, '十': 10 };
-
 // 標題寫的天數；只認「3 天」「三天兩夜」「一日遊」「5 日 4 夜」，「10 月 5 日」是日期不是天數
 function titleDays(title) {
-  var m = /(\d+|[一二兩三四五六七八九十])\s*(?:天|日遊|日\s*[\d一二兩三四五六七八九]\s*夜)/.exec(title || '');
-  return m ? ZH_NUM[m[1]] || +m[1] : null;
+  var m = /(\d+|[一二兩三四五六七八九十]+)\s*(?:天|日遊|日\s*[\d一二兩三四五六七八九十]+\s*夜)/.exec(title || '');
+  return m ? +m[1] || parse.zhNumber(m[1]) : null;
 }
 
 function checkTrip(t, out, opts) {
