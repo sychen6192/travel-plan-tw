@@ -199,7 +199,8 @@ function placeQuery(trip, name) {
   var region = String(trip.destination || '').trim();
   var place = String(name || '').replace(/[（(][^）)]*[）)]/g, '').trim();
   if (!region || !place) return '';
-  return /[、,，\/／&＋+]/.test(region) || place.indexOf(region) !== -1 ? place : region + ' ' + place;
+  var many = /[、,，\/／&＋+・‧·•–—~～→]|..[和與]../.test(region); // 「和歌山」「與那國島」是一個地方
+  return many || place.indexOf(region) !== -1 ? place : region + ' ' + place;
 }
 
 // 有任何一站不在台灣，就當成出國

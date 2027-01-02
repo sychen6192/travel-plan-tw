@@ -141,6 +141,12 @@ test('placeQuery：地名前面補目的地，括號註記拿掉，跨城市行�
   assert.strictEqual(m.placeQuery({ destination: '台南' }, '赤崁樓（夜間點燈）'), '台南 赤崁樓');
   assert.strictEqual(m.placeQuery({ destination: '台南' }, '台南美術館 2 館'), '台南美術館 2 館');
   assert.strictEqual(m.placeQuery({ destination: '東京、箱根' }, '淺草寺'), '淺草寺');
+  ['京都・大阪', '京都‧大阪', '京都·大阪', '京都和大阪', '京都與大阪', '京都～大阪', '京都–大阪', '京都 → 大阪'].forEach(function (d) {
+    assert.strictEqual(m.placeQuery({ destination: d }, '清水寺'), '清水寺', d);
+  });
+  ['和歌山', '與那國島', '昭和村', '日本 京都'].forEach(function (d) {
+    assert.strictEqual(m.placeQuery({ destination: d }, '海邊'), d + ' 海邊', d + ' 是一個地方');
+  });
   assert.strictEqual(m.placeQuery({}, '赤崁樓'), '', '不知道在哪個城市就交給座標');
 });
 
