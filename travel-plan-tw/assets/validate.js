@@ -115,7 +115,7 @@ function overlap(a, b) { return a[0] < b[1] && a[1] > b[0]; }
 function checkOpen(out, at, date, time, hours) {
   var visit = parse.parseRange(time);
   var open = parse.hoursOn(hours, parse.weekdayIndex(date)).sort(function (a, b) { return a[0] - b[0]; });
-  if (!visit || !open.length) return;
+  if (!visit || !open.length || open.some(function (o) { return o[1] - o[0] >= 1439; })) return; // 「00:00–24:00」等於沒有限制
   // 凌晨 00:30 的行程，要跟「18:00–02:00」這種開到隔天的時段比
   if (!open.some(function (o) { return overlap(visit, o); })) visit = [visit[0] + 1440, visit[1] + 1440];
   var hit = open.filter(function (o) { return overlap(visit, o); });
@@ -128,7 +128,7 @@ function checkOpen(out, at, date, time, hours) {
       + (off ? '；若那天是國定假日可忽略' : '。只在外面看看的話拿掉 openingHours，寫進說明'));
     return;
   }
-  var last = hit[hit.length - 1][1];
+  var last = Math.max.apply(null, hit.map(function (o) { return o[1]; })); // 「夏季到 18:00、冬季到 17:00」看晚的那個
   if (visit[0] < hit[0][0] - 30) out.warnings.push(at + ' ' + clock(visit[0]) + ' 就到，但 ' + clock(hit[0][0]) + ' 才開');
   if (visit[1] > last + 5 && parse.parseTimeRanges(time).length) out.warnings.push(at + ' 排到 ' + clock(visit[1]) + '，但 ' + clock(last) + ' 就打烊');
 }

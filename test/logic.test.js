@@ -143,6 +143,15 @@ test('「週五/週六公休」兩天都算', function () {
   ['週五/週六公休', '週五，週六休'].forEach(function (c) { assert.ok(has(check([{ name: '小店', closedDays: c }]).errors, /小店.*週五公休/), c); });
 });
 
+test('夏季開得比較晚、24 小時都開的，不會說已經打烊', function () {
+  [['16:30–17:45', '夏季 08:00–18:00、冬季 08:00–17:00'], ['23:00–00:30', '00:00–24:00'], ['23:00–00:30', '00:00–23:59'], ['23:30–02:00', '每日 06:00–06:00']].forEach(function (x) {
+    var out = check([{ name: '燈塔', period: 'evening', time: x[0], openingHours: x[1] }]);
+    assert.deepStrictEqual(out.errors, [], x.join('｜'));
+    assert.ok(!has(out.warnings, /打烊|才開/), x.join('｜') + '：' + out.warnings);
+  });
+  assert.ok(has(check([{ name: '燈塔', time: '16:30–18:45', openingHours: '夏季 08:00–18:00、冬季 08:00–17:00' }]).warnings, /燈塔.*18:00 就打烊/));
+});
+
 test('早餐店比第一站還晚開：給警告', function () {
   var late = check([{ time: '09:00–10:00' }], { dining: [{ meal: '早餐', place: '晚開的店', hours: '10:30–20:00' }] });
   assert.ok(has(late.warnings, /晚開的店.*10:30 才開，第一站 09:00/));
