@@ -97,14 +97,14 @@ function weekdayConflict(dateISO, spec) {
   return null;
 }
 
-// 明講那天公休是 ERROR；有國定假日例外、或只是沒列到，留給人判斷
+// 明講那天公休是 ERROR；國定假日或寒暑假有例外、只有部分店家休、只是沒列到，留給人判斷
 function checkClosed(out, at, date, texts) {
   texts.some(function (text) {
     var spec = parse.parseWeekdaySpec(text), c = weekdayConflict(date, spec);
     if (!c) return false;
-    var soft = spec.listed || spec.holidayException;
+    var ask = spec.listed || spec.unsure, soft = ask || spec.holidayException;
     out[soft ? 'warnings' : 'errors'].push(at + ' 排在 ' + date + '，但資料寫「' + text + '」（當天' + c + '）'
-      + (spec.holidayException ? '；若那天是國定假日可忽略' : soft ? '；確認當天有沒有開' : '。先重查營業日，資料可能過期了；真的沒開就換一天或換一個點'));
+      + (ask ? '；確認當天有沒有開' : soft ? '；若那天是國定假日可忽略' : '。先重查營業日，資料可能過期了；真的沒開就換一天或換一個點'));
     return true;
   });
 }

@@ -163,6 +163,8 @@ function expandDays(token) {
 
 // 「週日、國定假日公休」：假日也休，不是例外（〔假〕是 parseClauses 換上去的）
 var HOLIDAY_OFF = new RegExp('(?:^|[^遇逢到])〔假〕(?:\\s*[、及和與]\\s*(?:' + DAYSET_SRC + '))*\\s*[均皆都也]?\\s*(?:' + CLOSE_SRC + ')', 'g');
+// 某段期間照開：「7、8 月無休」「寒暑假照常開放」「7/1–8/31 無休」（斜線切開後剩「31 無休」）
+var EXCEPT = /(?:[月季假]|期間|春節|過年).*(?:[無不]\S{0,2}休|除外|照[常開]|營業|開放(?![預訂購售]))|\d\s*日?\s*(?:[無不]\S{0,2}休|除外|照[常開])/;
 // 白天照舊、多開一段的講法：「週五、六夜間開放 18:30–21:00」
 var EXTRA = /夜間|晚[上間場]|延長|延後|加[開場演]|另[外有]/;
 // 某段期間開得比較晚：「7–8 月延長至 18:00」
@@ -196,6 +198,8 @@ function parseClauses(str) {
       cur.extra = EXTRA.test(words);
       cur.until = later && !cur.days && !cur.ranges.length ? minutes(later[1], later[2]) : null;
       cur.partial = !cur.ranges.length && !cur.rest && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
+      // 公休有期間的例外，或只有「部分店家」休，都說不準
+      if (cur.closed ? /多半|大多|多數|部[分份]|有[些的]|少數/.test(words) : !/\d:\d/.test(words) && EXCEPT.test(words.replace(/〔假〕/g, ''))) out.unsure = true;
       if (!cur.ranges.length || cur.closed) return;
       // 「週二至週日 11:30–14:00，17:30–21:00」第二段時間講的還是那幾天；「其他日 11:00–21:00」才是別天
       if (!cur.days && !/其[他餘]|平[時常]/.test(words)) cur.days = said;
@@ -241,7 +245,8 @@ function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; 
 
 // 「週二休」→ {closed:[2]}；「只開週四、六、日」→ {open:[4,6,0]}；
 // 「週三至週日 11:00–20:00」→ {listed:[…]}（沒明說其他天休，只夠給提醒）；
-// 遇國定假日不一樣的 → 多帶 holidayException；看不懂（「除夕休」「不定休」）回 null。
+// 遇國定假日不一樣的 → 多帶 holidayException；寒暑假照開、只有部分店家休的 → 多帶 unsure；
+// 看不懂（「除夕休」「不定休」）回 null。
 function parseWeekdaySpec(str) {
   if (!str) return null;
   var clauses = parseClauses(str), closed = [], only = [], listed = [];
@@ -254,6 +259,7 @@ function parseWeekdaySpec(str) {
   if (closed.length || only.length) {
     var out = closed.length ? { closed: uniq(closed) } : { open: uniq(only) };
     if (clauses.holiday) out.holidayException = true;
+    if (clauses.unsure) out.unsure = true;
     return out;
   }
   if (clauses.never) return null; // 明說「無公休」

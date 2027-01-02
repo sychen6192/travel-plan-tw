@@ -172,6 +172,14 @@ test('連假的平日照假日開：只在假日開的、假日才開中午的�
   assert.ok(has(check([{ name: '熱炒', time: '12:00–13:00', openingHours: '平日 17:00–22:00、週末 11:00–22:00' }]).errors, /完全對不上/), '只寫週末就不管國定假日');
 });
 
+test('寒暑假照開、只有部分店家休的，提醒不擋', function () {
+  ['週五休（7、8 月無休）', '週五休園，寒暑假照常開放', '店家多半週五休'].forEach(function (c) {
+    var out = check([{ name: '園區', closedDays: c }]);
+    assert.deepStrictEqual(out.errors, [], c);
+    assert.ok(has(out.warnings, /園區.*週五公休.*確認當天有沒有開/), c);
+  });
+});
+
 test('只列了營業日、沒說其他天休：給警告不擋', function () {
   var out = check([{ name: '咖啡店', openingHours: '週六至週四 11:00–20:00' }]);
   assert.deepStrictEqual(out.errors, []);

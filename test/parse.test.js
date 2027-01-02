@@ -137,6 +137,16 @@ test('國定假日也休不是例外；「只開假日」碰到連假的平日�
   Object.keys(cases).forEach(function (s) { assert.deepStrictEqual(p.parseWeekdaySpec(s), cases[s], s); });
 });
 
+test('公休有期間的例外、或只有一部分店家休：講不準，標成 unsure', function () {
+  ['週三休（7、8 月無休）', '週三休園，寒暑假照常開放', '週三休園（寒暑假除外）', '週三休，櫻花季無休', '週三休（7/1–8/31 無休）', '週三休館，寒暑假每日開放',
+    '店家多半週三休', '部分店家週三公休'].forEach(function (s) {
+    assert.deepStrictEqual(p.parseWeekdaySpec(s), { closed: [3], unsure: true }, s);
+  });
+  ['週三休，其他日營業', '24 小時營業，週三休', '週三休，每月 10 日開放預約', '週三休，12:00 開始營業', '週三休，無其他公休'].forEach(function (s) {
+    assert.deepStrictEqual(p.parseWeekdaySpec(s), { closed: [3] }, s);
+  });
+});
+
 test('看不懂或語意比「每週」窄的一律回 null，不誤殺', function () {
   ['除夕休', '除夕至初二休', '全年無休', '年中無休', '', null, '週休二日', '不定休', '週二不定休',
     '隔週二休', '週五 17:00 後休館', '週三 10:00 以前不開放', '每月第二個週二休', '每月最後一個週一休館', '12 月第一個週三、四休（請以官網為準）',
