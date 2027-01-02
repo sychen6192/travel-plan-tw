@@ -230,6 +230,15 @@ test('午休、跨夜營業、全形時間都不誤殺', function () {
   assert.deepStrictEqual(check([{ time: '１０：００～１１：００', openingHours: '09：00－17：00' }]).errors, []);
 });
 
+test('晚會散場過了半夜，再去吃宵夜：時間軸沒有亂', function () {
+  ['19:00–00:30', '19:00–22:30'].forEach(function (show) {
+    var out = check([{ period: 'evening', name: '跨年晚會', time: show }, { period: 'evening', name: '熱炒', time: '00:45–01:45' }]);
+    assert.deepStrictEqual(out.errors, [], show);
+    assert.ok(!has(out.warnings, /period|重疊/), show);
+  });
+  assert.ok(has(check([{ time: '14:00–16:00' }, { name: '夜市', time: '01:00–02:00' }]).errors, /夜市.*時間軸亂了/));
+});
+
 test('待到打烊後、開門前太早到，都提醒', function () {
   assert.ok(has(check([{ name: '樹屋', time: '16:30–18:30', openingHours: '08:30–17:30' }]).warnings, /樹屋.*17:30 就打烊/));
   assert.ok(has(check([{ name: '樹屋', time: '07:30–09:30', openingHours: '08:30–17:30' }]).warnings, /樹屋.*08:30 才開/));

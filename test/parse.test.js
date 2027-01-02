@@ -261,6 +261,10 @@ test('dayRanges：逛到半夜的下一站寫 00:30 是隔天凌晨；清晨的�
   function ranges(times) { return p.dayRanges(times.map(function (t) { return { time: t }; })); }
   assert.deepStrictEqual(ranges(['20:30–22:00', '', '00:30–01:30', '02:00–02:30']), [[1230, 1320], null, [1470, 1530], [1560, 1590]]);
   assert.deepStrictEqual(ranges(['04:30–06:00', '09:00–10:00']), [[270, 360], [540, 600]]);
+  // 看上一站幾點結束：七點開始的晚會也會散到半夜
+  assert.deepStrictEqual(ranges(['19:00–00:30', '00:45–01:45']), [[1140, 1470], [1485, 1545]]);
+  assert.deepStrictEqual(ranges(['19:00–22:30', '00:10–01:10']), [[1140, 1350], [1450, 1510]]);
+  assert.deepStrictEqual(ranges(['14:00–16:00', '01:00–02:00']), [[840, 960], [60, 120]], '下午的下一站寫 01:00 多半是寫錯，留給檢核抓');
 });
 
 test('mealRange：宵夜寫 00:30 是隔天凌晨，早餐寫 04:30 是當天', function () {

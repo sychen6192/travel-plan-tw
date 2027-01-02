@@ -112,7 +112,7 @@ function mealWindow(meal) {
   return hit ? [hit[1], hit[2]] : null;
 }
 
-// 晚上八點以後的下一件事寫 00:30，是隔天凌晨不是倒退
+// 上一件事過了晚上八點才結束，下一件寫 00:30，是隔天凌晨不是倒退
 function afterMidnight(range, before) {
   return range && range[0] < 300 && before >= 1200 ? [range[0] + 1440, range[1] + 1440] : range;
 }
@@ -122,7 +122,7 @@ function dayRanges(slots) {
   var last = 0;
   return slots.map(function (s) {
     var r = afterMidnight(parseRange(s.time), last);
-    if (r) last = r[0];
+    if (r) last = r[1];
     return r;
   });
 }

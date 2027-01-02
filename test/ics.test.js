@@ -142,6 +142,13 @@ test('逛到半夜的行程與宵夜寫 00:30，事件排在隔天凌晨', funct
   assert.match(text, /DTSTART:20261106T161000Z\r\nDTEND:20261106T171000Z\r\nSUMMARY:宵夜：鹽水雞/);
 });
 
+test('七點開始、散場過半夜的晚會，下一站也在隔天凌晨', function () {
+  var t = trip();
+  t.days[0].slots = [{ name: '跨年晚會', time: '19:00–00:30' }, { name: '熱炒', time: '00:45–01:45' }];
+  t.timezone = 'Asia/Taipei';
+  assert.match(ics.buildICS(t), /DTSTART:20261106T164500Z\r\nDTEND:20261106T174500Z\r\nSUMMARY:熱炒/); // 台灣 11/7 00:45
+});
+
 test('國內已訂的車票是有時間的事件，提前兩小時提醒', function () {
   var t = trip();
   t.transport = { booked: [{ kind: 'hsr', label: '去程 台北 → 台南', code: '0823 班次', date: '2026-11-06', time: '09:01–10:45' }],
