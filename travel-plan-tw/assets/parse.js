@@ -161,7 +161,12 @@ function expandDays(token) {
   return out;
 }
 
-// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, narrow, partial}。
+// 白天照舊、多開一段的講法：「週五、六夜間開放 18:30–21:00」
+var EXTRA = /夜間|晚[上間場]|延長|延後|加[開場演]|另[外有]/;
+// 某段期間開得比較晚：「7–8 月延長至 18:00」
+var LATER = /(?:延長|延後|[月季假])\D*[至到]\s*(\d{1,2}):(\d{2})/;
+
+// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, extra, narrow, partial, until}。
 // 逗號、句號、括號是硬切點；同一段裡出現新的星期組合、而前一組已經講完（後面接過時間或「休」）也切開，
 // 這樣「週一至週五 09:00–17:00 週六日休」才不會把平日一起算成公休。
 function parseClauses(str) {
@@ -180,7 +185,10 @@ function parseClauses(str) {
     function close(at) {
       if (!cur) return;
       var words = piece.slice(cur.from, at);
+      var later = LATER.exec(words);
       cur.narrow = NARROW.test(words);
+      cur.extra = EXTRA.test(words);
+      cur.until = later && !cur.days && !cur.ranges.length ? minutes(later[1], later[2]) : null;
       cur.partial = !cur.ranges.length && !cur.rest && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
       if (!cur.ranges.length || cur.closed) return;
       // 「週二至週日 11:30–14:00，17:30–21:00」第二段時間講的還是那幾天；「其他日 11:00–21:00」才是別天
@@ -257,14 +265,19 @@ function saysWhichDays(str) {
 // 某個星期幾適用的營業時段。有指定那天的寫法就用它，否則用不分日子的；都沒有、或那天另有規定但沒講完整，回 []。
 // 「全天可參拜，授與所 09:00–16:30」寫的是櫃台的時間，人隨時進得去，也回 []
 function hoursOn(str, weekday) {
-  var specific = [], general = [], partial = false, always = false;
+  var specific = [], general = [], extra = [], until = null, unsure = false;
   parseClauses(str).forEach(function (c) {
     if (c.closed || (c.days && c.days.indexOf(weekday) === -1)) return; // 「14:00–17:00 休息」是中場休息，不是營業時間
-    always = always || c.always;
+    if (c.always || (c.days && c.partial)) unsure = true;
+    until = c.until || until;
     if (!c.days) general = general.concat(c.ranges);
-    else { specific = specific.concat(c.ranges); partial = partial || c.partial; }
+    else if (c.extra) extra = extra.concat(c.ranges);
+    else specific = specific.concat(c.ranges);
   });
-  return always ? [] : specific.length ? specific : partial ? [] : general;
+  if (unsure) return [];
+  var out = specific.length ? specific : general, last = out[out.length - 1];
+  if (last && until > last[1]) out = out.concat([[last[0], until]]); // 那天是不是旺季不一定看得出來，兩種都算有開
+  return out.concat(extra);
 }
 
 module.exports = {

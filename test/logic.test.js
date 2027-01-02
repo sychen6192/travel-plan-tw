@@ -175,6 +175,14 @@ test('全天可參拜的神社，授與所關了照樣去得了', function () {
   assert.deepStrictEqual(check([{ name: '波上宮', time: '17:30–18:30', openingHours: '全天可參拜，授與所 09:00–16:30' }]).errors, []);
 });
 
+test('夜間加開、週五延長、旺季延長，白天和晚上都排得進去', function () {
+  [['10:00–12:00', '每日 08:30–18:30，週五、六夜間開放 18:30–21:00'], ['19:00–20:30', '每日 08:30–18:30，週五、六夜間開放 18:30–21:00'],
+    ['18:30–20:00', '週二至週日 09:30–17:30，週五延長至 20:30'], ['17:10–17:50', '09:00–17:00（7–8 月延長至 18:00）']].forEach(function (x) {
+    assert.deepStrictEqual(check([{ time: x[0], openingHours: x[1] }]).errors, [], x.join('｜'));
+  });
+  assert.ok(has(check([{ name: '館', time: '21:30–22:30', openingHours: '每日 08:30–18:30，週五、六夜間開放 18:30–21:00' }]).errors, /館.*完全對不上/));
+});
+
 test('午休、跨夜營業、全形時間都不誤殺', function () {
   assert.deepStrictEqual(check([{ time: '10:00–11:00', openingHours: '09:00–17:00（12:00–13:30 休息）' }]).errors, []);
   assert.deepStrictEqual(check([{ time: '22:30–23:30', openingHours: '18:00–02:00' }]).errors, []);

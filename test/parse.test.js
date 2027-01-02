@@ -190,6 +190,25 @@ test('只講一頭的延長時間（週五、六至 20:00）拼不出時段，�
   assert.deepStrictEqual(p.parseWeekdaySpec('平日 09:00–17:00，週六至 20:00'), { listed: [1, 2, 3, 4, 5, 6] });
 });
 
+test('hoursOn：某幾天延長、加開夜間場，白天的時間還在', function () {
+  ['週二至週日 09:30–17:30，週六延長至 20:30', '每日 09:30–17:30（週五、六至 20:00）'].forEach(function (s) {
+    assert.deepStrictEqual([p.hoursOn(s, 6), p.hoursOn(s, 3)], [[], [[570, 1050]]], s + '：週六只講了一頭，不判斷');
+  });
+  ['每日 08:30–18:30，週五、六夜間開放 18:30–21:00', '08:30–18:30（週六加開 18:30–21:00）', '週二至週日 08:30–18:30，週六晚上 18:30–21:00'].forEach(function (s) {
+    assert.deepStrictEqual([p.hoursOn(s, 6), p.hoursOn(s, 3)], [[[510, 1110], [1110, 1260]], [[510, 1110]]], s);
+  });
+  assert.deepStrictEqual(p.hoursOn('平日晚上 17:00–22:00，假日 11:00–22:00', 3), [[1020, 1320]], '只有晚上開的，還是只有晚上');
+});
+
+test('hoursOn：旺季延長到幾點，兩種都算有開', function () {
+  ['09:00–17:00（7–8 月延長至 18:00）', '09:00–17:00，暑假到 18:00', '每日 09:00–17:00，夏季延長到 18:00'].forEach(function (s) {
+    assert.deepStrictEqual(p.hoursOn(s, 3), [[540, 1020], [540, 1080]], s);
+  });
+  ['09:00–17:00（售票到 16:30）', '09:00–17:00（最後入館 16:30）', '09:00–17:00，停車場到 22:00'].forEach(function (s) {
+    assert.deepStrictEqual(p.hoursOn(s, 3), [[540, 1020]], s + '：不是延長');
+  });
+});
+
 test('dayRanges：逛到半夜的下一站寫 00:30 是隔天凌晨；清晨的第一站不受影響', function () {
   function ranges(times) { return p.dayRanges(times.map(function (t) { return { time: t }; })); }
   assert.deepStrictEqual(ranges(['20:30–22:00', '', '00:30–01:30', '02:00–02:30']), [[1230, 1320], null, [1470, 1530], [1560, 1590]]);
