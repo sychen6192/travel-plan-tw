@@ -206,6 +206,10 @@ var LAST_ENTRY = new RegExp('^[\\s、]*((?:最[後晚終]' + ENTER + '(?:時間)
 // 中場休息那一段只准有這些字。「館內餐廳 14:00–17:00 休息」休的是別的地方
 var REST_ONLY = /^(?:[\s、\d:–至到]|營業|開放|每?週|平日|週末|例?假日|每[日天]|[一二三四五六日天]|中場|中間|[中下]午|午間?|休息?|時間|為|是)*$/;
 
+// 「中場休息」「午休」「下午休息」講的是一天裡的哪一段，不是哪一天
+var PAUSE_SRC = '(?:[為是]\\s*)?(?:中場|中間|[中下]午|午間?)?';
+var BEFORE_PAUSE = new RegExp('^' + PAUSE_SRC + '$'), PAUSE = new RegExp('^[\\s、]*' + PAUSE_SRC.slice(0, -1) + '\\s*休息?(?:時間)?[\\s、:]*$');
+
 // 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, extra, narrow, partial, until, rests, entry}。
 // 逗號、句號、括號是硬切點；同一段裡出現新的星期組合、而前一組已經講完（後面接過時間或「休」）也切開，
 // 這樣「週一至週五 09:00–17:00 週六日休」才不會把平日一起算成公休。
@@ -220,7 +224,7 @@ function parseClauses(str) {
     // 「每週一（遇國定假日除外）休館」夾在中間的括號拆掉，星期和「休」才連得起來
     .replace(new RegExp('[(（]([^()（）]*〔假〕[^()（）]*)[)）](?=\\s*(?:' + CLOSE_SRC + '))', 'g'), '$1');
   var tokenRe = new RegExp('(' + TIME_SRC + ')|(' + DAYSET_SRC + ')|(無\\S{0,2}休|不休|沒有?公休)|(' + CLOSE_SRC + ')|(' + ALWAYS_SRC + ')|(營業|開放|開市)', 'gi');
-  var out = [], said = null; // said：上一段時間講的是哪幾天
+  var out = [], said = null, lo = Infinity, hi = -Infinity; // said：上一段時間講的是哪幾天。lo、hi：到目前為止最早幾點開、最晚幾點關
   out.holiday = s.replace(HOLIDAY_OFF, '').indexOf('〔假〕') !== -1;
   s.split(/[，,；;。\n\/／|｜()（）【】]/).forEach(function (piece) {
     var cur = null, last = 0, m;
@@ -240,20 +244,26 @@ function parseClauses(str) {
       // 公休有期間的例外，或只有「部分店家」休，都說不準
       if (cur.closed ? /多半|大多|多數|部[分份]|有[些的]|少數/.test(words) : !/\d:\d/.test(words) && EXCEPT.test(words.replace(/〔假〕/g, ''))) out.unsure = true;
       if ((cur.rests.length || (entry && !cur.ranges.length)) && !cur.days) cur.days = said;
-      if (!REST_ONLY.test(words)) cur.rests = [];
+      cur.pause = PAUSE.test(words);
+      if (!REST_ONLY.test(words)) {
+        cur.ranges = cur.ranges.concat(cur.rests.filter(function (r) { return apart(r, cur.ranges); }));
+        cur.rests = [];
+      }
       if (!cur.ranges.length || cur.closed) return;
       // 「週二至週日 11:30–14:00，17:30–21:00」第二段時間講的還是那幾天；「其他日 11:00–21:00」才是別天
       if (!cur.days && !/其[他餘]|平[時常]/.test(words)) cur.days = said;
       said = cur.days;
     }
     function split() { close(last); open(last); }
+    // 「11:30–21:00（14:00–17:30 中場休息）」休的是前面那段。「09:00–17:00 中午休息」「11:30–14:00 中場休息 17:30–21:00」不是，前面講的是有開的時間
+    function resting(between, r) { return !between || (BEFORE_PAUSE.test(between) && lo < r[0] && r[1] < hi); }
     open(0);
     tokenRe.lastIndex = 0;
     while ((m = tokenRe.exec(piece))) {
       var before = piece.slice(0, m.index), after = piece.slice(tokenRe.lastIndex);
       if (m[2]) {
         // 從上一個 token 結尾切，「每月最後一個」這種寫在星期前面的限定詞才會留在它修飾的那段
-        if (cur.ranges.length || (cur.days && (cur.closed || cur.open))) split();
+        if (cur.ranges.length || cur.rests.length || (cur.days && (cur.closed || cur.open))) split();
         cur.days = (cur.days || []).concat(expandDays(m[2]));
         if (/[只僅限](?:有|在|於)?(?:開放|開|營業)?\s*$/.test(before)) {
           cur.only = true;
@@ -263,10 +273,15 @@ function parseClauses(str) {
         cur.closed = false;
         cur.rests = cur.rests.concat(parseTimeRanges(m[1]));
       } else if (m[1]) {
-        if (cur.closed && cur.days) split(); // 「週二公休 11:00–20:00」：後面講的是其他天
-        cur.ranges = cur.ranges.concat(parseTimeRanges(m[1]));
+        // 「週二公休 11:00–20:00」後面講的是其他天，「中場休息 晚餐 17:30–21:00」後面又開了
+        if (cur.closed && (cur.days || PAUSE.test(piece.slice(cur.from, last)))) split();
+        parseTimeRanges(m[1]).forEach(function (r) {
+          cur.ranges.push(r);
+          lo = Math.min(lo, r[0]);
+          hi = Math.max(hi, r[1]);
+        });
       } else if (m[3]) out.never = true;
-      else if (m[4] && cur.ranges.length && !piece.slice(last, m.index).trim()
+      else if (m[4] && cur.ranges.length && resting(piece.slice(last, m.index).trim(), cur.ranges[cur.ranges.length - 1])
         && !/^[公店定固]/.test(m[4]) && !/^(?:日|\s*:|週|平日|假日)/.test(after)) { // 「12:00–13:00 休息」：只休那段
         cur.rests.push(cur.ranges.pop());
       } else if (m[4]) {
@@ -312,7 +327,12 @@ function parseWeekdaySpec(str) {
 function saysWhichDays(str) {
   var clauses = parseClauses(str);
   return clauses.never || /全天|全年|年中|24\s*(?:小時|h)|隨時/i.test(normalize(str))
-    || clauses.some(function (c) { return c.days || (c.closed && !c.ranges.length); });
+    || clauses.some(function (c) { return c.days || (c.closed && !c.ranges.length && !c.pause); });
+}
+
+// 跟其他時段完全分開。「11:30–14:00 中場休息 17:30–21:00」休的是中間，寫在「休息」旁邊的那一段是有開的
+function apart(r, ranges) {
+  return ranges.length > 0 && (ranges.every(function (o) { return r[1] < o[0]; }) || ranges.every(function (o) { return o[1] < r[0]; }));
 }
 
 // 扣掉中場休息：11:00–21:00 扣掉 14:00–17:00，剩 11:00–14:00 和 17:00–21:00
@@ -338,7 +358,8 @@ function hoursOn(str, weekday) {
   if (unsure) return [];
   var out = specific.length ? specific : general, last = out[out.length - 1];
   if (last && until > last[1]) out = out.concat([[last[0], until]]); // 那天是不是旺季不一定看得出來，兩種都算有開
-  return rests.reduce(cut, out.concat(extra));
+  out = out.concat(extra);
+  return rests.reduce(function (list, r) { return apart(r, out) ? list.concat([r]) : cut(list, r); }, out);
 }
 
 // 某個星期幾最晚幾點要到：[{at: 1050, text: '最後入館 17:30'}]。一天開兩段的會有兩個
