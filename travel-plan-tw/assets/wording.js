@@ -11,6 +11,9 @@ var TERMS = {
   '性價比': 'CP 值', '質量': '品質', '靠譜': '可靠', '貓膩': '內情', '酸奶': '優格', '西紅柿': '番茄',
 };
 
+// 前後兩個詞湊巧連出來的：花蓮車「站台」灣好行、超「值機」加酒、電「視頻」道、「自助遊」客、「出租車」輛、高品「質量」販店
+var CHANCE = /站台(?=[灣北中南東鐵階])|超值機|視頻(?=道)|自助遊(?=[覽客])|出租車(?=[輛位])|質量(?=[販身])/g;
+
 // 簡體→繁體，一對一。刻意不收日文漢字也這樣寫的字（国、会、区、楼、灯、点、号、来、学、机），
 // 「国際通」「港区」才不會被誤報。
 var PAIRS = '这這们們时時说說对對开開关關东東车車门門间間问問题題现現业業务務员員图圖书書馆館网網页頁头頭买買卖賣'
@@ -27,7 +30,7 @@ function collectStrings(v, out) {
 
 // 回 [{found, use}]，同一個詞只回一次
 function checkWording(trip) {
-  var text = collectStrings(trip, []).join('\n'), hits = [];
+  var text = collectStrings(trip, []).join('\n').replace(CHANCE, ' '), hits = [];
   Object.keys(TERMS).forEach(function (t) {
     if (text.indexOf(t) !== -1) hits.push({ found: t, use: TERMS[t] });
   });
