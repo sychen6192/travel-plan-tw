@@ -16,7 +16,7 @@ module.exports = function fullTrip() {
       apps: ['Google 地圖', '台灣高鐵 T Express'],
       ticketTip: '高鐵早鳥 28 天前開賣',
       passes: [{ name: '府城三館聯票', price: 'NT$150', note: '現場售票口買' }],
-      emergency: [{ name: '旅遊諮詢熱線', phone: '0800-011-765', note: '24 小時' }],
+      emergency: [{ name: '旅遊諮詢熱線', phone: '0800-011-765', note: '24 小時' }, { name: '駐外館處', phone: '+33 1 44 39 88 30（平日 09:30–17:30）' }],
     },
     transport: {
       booked: [{
