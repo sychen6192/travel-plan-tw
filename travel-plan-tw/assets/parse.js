@@ -173,10 +173,16 @@ var EXTRA = /夜間|晚[上間場]|延長|延後|加[開場演]|另[外有]/;
 // 某段期間開得比較晚：「7–8 月延長至 18:00」
 var LATER = /(?:延長|延後|[月季假])\D*[至到]\s*(\d{1,2}):(\d{2})/;
 
+// 「最後入館 17:30」「售票到 21:00」「17:30 停止入園」：過了就進不去。前面還有別的字的（「二樓食堂最後點餐 20:00」）講的不是這裡
+var ENTER = '(?:入[館園場內]|進[館園場]|售票|購票|點餐)';
+var DAY_OR_TIME = new RegExp(TIME_SRC + '|' + DAYSET_SRC, 'g');
+var LAST_ENTRY = new RegExp('^[\\s、]*((?:最[後晚終]' + ENTER + '(?:時間)?|' + ENTER + '(?:時間)?\\s*[到至])\\s*[:到至為是]?\\s*(\\d{1,2}):(\\d{2})'
+  + '|(\\d{1,2}):(\\d{2})\\s*(?:以?後)?\\s*(?:停止|截止|最[後晚終])' + ENTER + ')');
+
 // 中場休息那一段只准有這些字。「館內餐廳 14:00–17:00 休息」休的是別的地方
 var REST_ONLY = /^(?:[\s、\d:–至到]|營業|開放|每?週|平日|週末|例?假日|每[日天]|[一二三四五六日天]|中場|中間|[中下]午|午間?|休息?|時間|為|是)*$/;
 
-// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, extra, narrow, partial, until, rests}。
+// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, extra, narrow, partial, until, rests, entry}。
 // 逗號、句號、括號是硬切點；同一段裡出現新的星期組合、而前一組已經講完（後面接過時間或「休」）也切開，
 // 這樣「週一至週五 09:00–17:00 週六日休」才不會把平日一起算成公休。
 function parseClauses(str) {
@@ -201,14 +207,15 @@ function parseClauses(str) {
     function close(at) {
       if (!cur) return;
       var words = piece.slice(cur.from, at);
-      var later = LATER.exec(words);
+      var later = LATER.exec(words), entry = LAST_ENTRY.exec(words.replace(DAY_OR_TIME, ''));
       cur.narrow = NARROW.test(words);
       cur.extra = EXTRA.test(words);
       cur.until = later && !cur.days && !cur.ranges.length ? minutes(later[1], later[2]) : null;
-      cur.partial = !cur.ranges.length && !cur.rests.length && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
+      cur.entry = entry && { at: minutes(entry[2] || entry[4], entry[3] || entry[5]), text: entry[1] };
+      cur.partial = !cur.ranges.length && !cur.rests.length && !entry && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
       // 公休有期間的例外，或只有「部分店家」休，都說不準
       if (cur.closed ? /多半|大多|多數|部[分份]|有[些的]|少數/.test(words) : !/\d:\d/.test(words) && EXCEPT.test(words.replace(/〔假〕/g, ''))) out.unsure = true;
-      if (cur.rests.length && !cur.days) cur.days = said;
+      if ((cur.rests.length || (entry && !cur.ranges.length)) && !cur.days) cur.days = said;
       if (!REST_ONLY.test(words)) cur.rests = [];
       if (!cur.ranges.length || cur.closed) return;
       // 「週二至週日 11:30–14:00，17:30–21:00」第二段時間講的還是那幾天；「其他日 11:00–21:00」才是別天
@@ -310,6 +317,13 @@ function hoursOn(str, weekday) {
   return rests.reduce(cut, out.concat(extra));
 }
 
+// 某個星期幾最晚幾點要到：[{at: 1050, text: '最後入館 17:30'}]。一天開兩段的會有兩個
+function lastEntriesOn(str, weekday) {
+  return parseClauses(str).filter(function (c) {
+    return c.entry && c.entry.at !== null && (!c.days || c.days.indexOf(weekday) !== -1);
+  }).map(function (c) { return c.entry; });
+}
+
 module.exports = {
   DAY_NAME: DAY_NAME,
   isISODate: isISODate,
@@ -328,4 +342,5 @@ module.exports = {
   parseWeekdaySpec: parseWeekdaySpec,
   saysWhichDays: saysWhichDays,
   hoursOn: hoursOn,
+  lastEntriesOn: lastEntriesOn,
 };
