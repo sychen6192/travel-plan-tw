@@ -277,6 +277,8 @@ test('兩站時間重疊、交通時間不夠，都提醒', function () {
   assert.ok(has(tight.warnings, /下一站.*從上一站過來要 40 分鐘.*只有 20 分鐘/));
   var ok = check([{ time: '09:00–11:00' }, { time: '11:40–12:00', transport: { mode: '公車', duration: '約 40–50 分鐘' } }]);
   assert.ok(!has(ok.warnings, /過來要/), '區間取下限，剛好趕得上不囉唆');
+  var hour = check([{ time: '09:00–10:00' }, { time: '11:00–12:00', transport: { mode: '公車', duration: '50 分鐘–1 小時' } }]);
+  assert.ok(!has(hour.warnings, /過來要/), '50 分鐘到 1 小時，不是 110 分鐘');
 });
 
 test('上一站沒寫結束時間，就不判重疊與趕車', function () {

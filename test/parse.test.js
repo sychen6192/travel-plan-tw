@@ -298,6 +298,18 @@ test('parseDurationMinutes：取下限，看不懂回 null', function () {
   });
 });
 
+test('parseDurationMinutes：兩頭各有單位的是一段範圍，不是加起來；國字、「小時半」也看得懂', function () {
+  var cases = { // [短的, 長的]
+    '50 分鐘–1 小時': [50, 60], '約 45 分鐘至 1 小時': [45, 60], '40 分鐘～1 小時 10 分': [40, 70], '1 小時–1 小時 20 分': [60, 80], '5 分鐘-10 分鐘': [5, 10],
+    '半小時到 1 小時': [30, 60], '半小時–40 分鐘': [30, 40], '1 小時 20–30 分': [80, 90], '40–50 分鐘': [40, 50],
+    '一個半小時': [90, 90], '兩個半小時': [150, 150], '兩小時': [120, 120], '2 個小時': [120, 120], '1 小時半': [90, 90], '二十五分鐘': [25, 25], '一小時三十分': [90, 90], '三四十分鐘': [null, null],
+    '步行 10 分鐘到車站，搭車 1 小時': [70, 70], '步行十分方便': [null, null],
+  };
+  Object.keys(cases).forEach(function (s) {
+    assert.deepStrictEqual([p.parseDurationMinutes(s), p.parseDurationMinutes(s, true)], cases[s], s);
+  });
+});
+
 test('parseDurationMinutes：要上限就給上限', function () {
   assert.strictEqual(p.parseDurationMinutes('40–50 分鐘', true), 50);
   assert.strictEqual(p.parseDurationMinutes('1–1.5 小時', true), 90);

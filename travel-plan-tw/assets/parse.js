@@ -103,17 +103,28 @@ function parseRange(str) {
   return a === null ? null : [a, a + 60];
 }
 
+// 「兩」「十二」「二十」→ 2、12、20
+var ZH_DIGIT = { '一': 1, '二': 2, '兩': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+
+function zhNumber(s) {
+  var m = /^(?:([一二三四五六七八九])?(十))?([一二兩三四五六七八九])?$/.exec(s);
+  return m && s ? (m[2] ? (ZH_DIGIT[m[1]] || 1) * 10 : 0) + (ZH_DIGIT[m[3]] || 0) : null;
+}
+
 // 「約 1 小時 20 分」「40–50 分鐘」「半小時」→ 分鐘。區間預設取下限，longest 為真取上限——
 // 判斷「來不來得及」用短的、「走不走得到」用長的，兩邊都站在寬鬆那側。
 function parseDurationMinutes(str, longest) {
-  var s = normalize(str).replace(/半個?小時/, function (x, i, all) {
+  var s = normalize(str).replace(/[一二兩三四五六七八九十]+(?=\s*個?半?個?(?:小時|鐘頭|分(?:鐘|$)))/g, zhNumber).replace(/半個?小時/, function (x, i, all) {
     return /\d\s*個?\s*$/.test(all.slice(0, i)) ? x : '30 分';
   });
-  var h = /(\d+(?:\.\d+)?)(?:\s*–\s*(\d+(?:\.\d+)?))?\s*(個半)?\s*(?:小時|鐘頭)/.exec(s);
+  // 「50 分鐘–1 小時」兩頭各有單位，是一段範圍，不能加起來
+  var ends = /^(.*?(?:小時半?|鐘頭|分鐘?))\s*[–至到]\s*(約?\s*\d.*(?:小時|鐘頭|分).*)$/.exec(s);
+  if (ends) return parseDurationMinutes(ends[longest ? 2 : 1], longest);
+  var h = /(\d+(?:\.\d+)?)(?:\s*–\s*(\d+(?:\.\d+)?))?\s*(個半)?個?\s*(?:小時|鐘頭)(半)?/.exec(s);
   var m = /(\d+)(?:\s*–\s*(\d+))?\s*分/.exec(s);
   if (!h && !m) return null;
   function pick(x) { return +(longest && x[2] || x[1]); }
-  return Math.round((h ? pick(h) * 60 + (h[3] ? 30 : 0) : 0) + (m ? pick(m) : 0));
+  return Math.round((h ? pick(h) * 60 + (h[3] || h[4] ? 30 : 0) : 0) + (m ? pick(m) : 0));
 }
 
 // 餐別 → 大致用餐時段（分鐘）。認不得回 null
