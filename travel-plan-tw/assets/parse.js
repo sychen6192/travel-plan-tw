@@ -138,6 +138,7 @@ var DAY = '[一二三四五六日天]';
 var DAYSET_SRC = '每?週' + DAY + '(?:(?:\\s*(?:[、及和與]|[–至到])\\s*)?(?:每?週)?' + DAY + ')*|平日|週末|例?假日|每[日天]';
 var TIME_SRC = '\\d{1,2}:\\d{2}\\s*[–至到]\\s*\\d{1,2}:\\d{2}';
 var CLOSE_SRC = '公休|店休|休館|休市|休園|休息|定休|固定休|閉[館園](?!前)|不營業|未營業|沒營業|不開放|沒開|休(?![閒旅憩])';
+var ALWAYS_SRC = '全天候?(?!\\s*供)|24\\s*(?:小時|h)(?!\\s*[前內以客電])|隨時(?:可(?!能)|都|開放)';
 // 語意比「每週整天」窄的限定詞（每月第幾個、某幾個月、只休晚上、17:00 後休）：機械展開必誤殺，整段跳過
 var NARROW = /第\s*[一二三四五1-5]|最後|隔週|單週|雙週|每月|不定|不固定|旺季|淡季|暑假|寒假|\d\s*月|[一二三四五六七八九十]月|早上|上午|中午|午[間休餐]|下午|傍晚|晚[上間餐]|\d:\d{2}\s*以?[前後]/;
 
@@ -160,7 +161,7 @@ function expandDays(token) {
   return out;
 }
 
-// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, narrow, partial}。
+// 把一整句營業描述切成一段一段：{days, ranges, closed, only, open, always, narrow, partial}。
 // 逗號、句號、括號是硬切點；同一段裡出現新的星期組合、而前一組已經講完（後面接過時間或「休」）也切開，
 // 這樣「週一至週五 09:00–17:00 週六日休」才不會把平日一起算成公休。
 function parseClauses(str) {
@@ -168,12 +169,12 @@ function parseClauses(str) {
     .replace(/周(?=[一二三四五六日天末])/g, '週')
     .replace(/(?:星期|禮拜)(?=[一二三四五六日天])/g, '週')
     .replace(/(?:國定|連續)假日|連假|[遇逢]到?例?假日/g, '〔假〕');
-  var tokenRe = new RegExp('(' + TIME_SRC + ')|(' + DAYSET_SRC + ')|(無\\S{0,2}休|不休|沒有?公休)|(' + CLOSE_SRC + ')|(營業|開放|開市)', 'g');
+  var tokenRe = new RegExp('(' + TIME_SRC + ')|(' + DAYSET_SRC + ')|(無\\S{0,2}休|不休|沒有?公休)|(' + CLOSE_SRC + ')|(' + ALWAYS_SRC + ')|(營業|開放|開市)', 'gi');
   var out = [], said = null; // said：上一段時間講的是哪幾天
   s.split(/[，,；;。\n\/／|｜()（）【】]/).forEach(function (piece) {
     var cur = null, last = 0, m;
     function open(at) {
-      cur = { days: null, ranges: [], closed: false, only: false, open: false, narrow: false, rest: false, from: at };
+      cur = { days: null, ranges: [], closed: false, only: false, open: false, always: false, narrow: false, rest: false, from: at };
       out.push(cur);
     }
     function close(at) {
@@ -210,7 +211,8 @@ function parseClauses(str) {
       } else if (m[4]) {
         if (cur.ranges.length) split(); // 「09:00–17:00、除夕休」「10:00–18:00 公休：週一」：休的是另外講的那天
         cur.closed = true;
-      } else if (m[5]) cur.open = true;
+      } else if (m[5]) cur.always = cur.open = true;
+      else if (m[6]) cur.open = true;
       last = tokenRe.lastIndex;
     }
     close(piece.length);
@@ -252,15 +254,17 @@ function saysWhichDays(str) {
     || clauses.some(function (c) { return c.days || (c.closed && !c.ranges.length); });
 }
 
-// 某個星期幾適用的營業時段。有指定那天的寫法就用它，否則用不分日子的；都沒有、或那天另有規定但沒講完整，回 []
+// 某個星期幾適用的營業時段。有指定那天的寫法就用它，否則用不分日子的；都沒有、或那天另有規定但沒講完整，回 []。
+// 「全天可參拜，授與所 09:00–16:30」寫的是櫃台的時間，人隨時進得去，也回 []
 function hoursOn(str, weekday) {
-  var specific = [], general = [], partial = false;
+  var specific = [], general = [], partial = false, always = false;
   parseClauses(str).forEach(function (c) {
-    if (c.closed) return; // 「14:00–17:00 休息」是中場休息，不是營業時間
+    if (c.closed || (c.days && c.days.indexOf(weekday) === -1)) return; // 「14:00–17:00 休息」是中場休息，不是營業時間
+    always = always || c.always;
     if (!c.days) general = general.concat(c.ranges);
-    else if (c.days.indexOf(weekday) !== -1) { specific = specific.concat(c.ranges); partial = partial || c.partial; }
+    else { specific = specific.concat(c.ranges); partial = partial || c.partial; }
   });
-  return specific.length ? specific : partial ? [] : general;
+  return always ? [] : specific.length ? specific : partial ? [] : general;
 }
 
 module.exports = {

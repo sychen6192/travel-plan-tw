@@ -171,6 +171,10 @@ test('中午、晚上分兩段營業的店，排晚餐不誤殺；兩段中間�
   assert.ok(has(check([{ name: '麵店', time: '15:00–16:00', openingHours: hours }]).errors, /麵店.*完全對不上/));
 });
 
+test('全天可參拜的神社，授與所關了照樣去得了', function () {
+  assert.deepStrictEqual(check([{ name: '波上宮', time: '17:30–18:30', openingHours: '全天可參拜，授與所 09:00–16:30' }]).errors, []);
+});
+
 test('午休、跨夜營業、全形時間都不誤殺', function () {
   assert.deepStrictEqual(check([{ time: '10:00–11:00', openingHours: '09:00–17:00（12:00–13:30 休息）' }]).errors, []);
   assert.deepStrictEqual(check([{ time: '22:30–23:30', openingHours: '18:00–02:00' }]).errors, []);

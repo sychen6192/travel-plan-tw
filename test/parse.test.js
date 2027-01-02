@@ -169,6 +169,18 @@ test('hoursOn：星期後面用逗號、斜線、括號隔開的第二段時間�
   });
 });
 
+test('hoursOn：全天開放的地方，後面寫的是櫃台或店家的時間，不拿來比', function () {
+  ['全天可參拜，授與所 09:00–16:30', '24 小時開放，社務所 08:30–16:30', '戶外全天，店家約 12:00–21:00', '隨時可進入，遊客中心 09:00–17:00',
+    '全天開放（遊客中心 09:00–17:00，週一休）'].forEach(function (s) {
+    assert.deepStrictEqual(p.hoursOn(s, 3), [], s);
+  });
+  ['全年無休 09:00–17:00', '09:00–17:00（全天供餐）', '09:00–17:00，需 24 小時前預約', '09:00–17:00，週一全天休', '09:00–17:00（可能隨時調整）'].forEach(function (s) {
+    assert.deepStrictEqual(p.hoursOn(s, 3), [[540, 1020]], s + '：不是全天開放');
+  });
+  var mixed = '週末 24 小時，平日 11:00–23:00';
+  assert.deepStrictEqual([p.hoursOn(mixed, 3), p.hoursOn(mixed, 6), p.parseWeekdaySpec(mixed)], [[[660, 1380]], [], null]);
+});
+
 test('只講一頭的延長時間（週五、六至 20:00）拼不出時段，那天就不判斷，其他天照常', function () {
   ['10:00–18:00（週五、六延長至 20:00）', '10:00–18:00，週五、六至 20:00', '11:00–21:00（週五六 10:30 起）'].forEach(function (str) {
     assert.deepStrictEqual(p.hoursOn(str, 5), [], str);
