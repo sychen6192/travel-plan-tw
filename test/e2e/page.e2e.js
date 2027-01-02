@@ -139,7 +139,7 @@ test('範例頁', { concurrency: 4 }, async function (t) {
 
   it('圖磚全掛：留在示意圖', { net: { raster: false, vector: false } }, async function (page) {
     await page.locator('.map-wrap').scrollIntoViewIfNeeded();
-    await page.locator('.leaflet-map-pane').waitFor({ state: 'attached' }); // 試過了
+    await page.locator('#map.leaflet-container').waitFor({ state: 'attached' }); // 試過了。地圖只出現零點幾秒，等它會漏看；這個 class 收掉之後還在
     await page.locator('.leaflet-map-pane').waitFor({ state: 'detached' }); // 收掉了
     assert.ok(await page.locator('.map-sketch').isVisible());
   });
