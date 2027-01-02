@@ -144,6 +144,26 @@ test('範例頁', { concurrency: 4 }, async function (t) {
     assert.ok(await page.locator('.map-sketch').isVisible());
   });
 
+  it('用鍵盤選到總覽、哪一天、地圖，外框看得到', {}, async function (page) {
+    await page.locator('.map-wrap').scrollIntoViewIfNeeded();
+    await live(page);
+    await page.keyboard.press('Tab');
+    for (var sel of ['.ov a', '.map-days button', '#map']) {
+      // 外框畫在它自己或外層身上；往外找會裁切的容器，四邊都要在裡面
+      var cut = await page.locator(sel).first().evaluate(function (e) {
+        e.focus();
+        while (getComputedStyle(e).outlineStyle === 'none') e = e.parentElement;
+        var cs = getComputedStyle(e), r = e.getBoundingClientRect(), d = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), out = [];
+        for (var p = e.parentElement; p !== document.body; p = p.parentElement) {
+          var b = p.getBoundingClientRect();
+          if (getComputedStyle(p).overflowX !== 'visible' && (r.left - d < b.left || r.right + d > b.right || r.top - d < b.top || r.bottom + d > b.bottom)) out.push(p.className);
+        }
+        return out;
+      });
+      assert.deepStrictEqual(cut, [], sel + ' 的外框被裁掉了');
+    }
+  });
+
   it('第一個 CDN 連不到：改用第二個', { net: { dead: 'jsdelivr' } }, async function (page) {
     await page.locator('.map-wrap').scrollIntoViewIfNeeded();
     await live(page);
