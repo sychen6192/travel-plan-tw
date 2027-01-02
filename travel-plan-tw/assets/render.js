@@ -336,10 +336,9 @@ var PERIOD_START = { morning: 540, noon: 780, evening: 1080 };
 
 // 把餐飲和已訂的班次插進時間軸：有寫時間照時間，餐飲沒寫就照餐別的常見時間；都沒有就放當天最後
 function mergeMeals(slots, meals, rides) {
-  var at = 0;
-  var stops = slots.map(function (s) {
-    var start = parse.parseStart(s.time);
-    at = Math.max(at, start === null ? PERIOD_START[s.period] || 0 : start); // 沒寫時間的點不能跑到前一站前面
+  var at = 0, ranges = parse.dayRanges(slots);
+  var stops = slots.map(function (s, i) {
+    at = Math.max(at, ranges[i] ? ranges[i][0] : PERIOD_START[s.period] || 0); // 沒寫時間的點不能跑到前一站前面
     return { at: at, slot: s };
   });
   var queue = meals.map(function (m) {

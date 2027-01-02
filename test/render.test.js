@@ -116,6 +116,14 @@ test('mergeMeals：宵夜寫 00:10 排在當晚最後，不會跑到早上', fun
   assert.deepStrictEqual(names, ['A', 'B', '宵夜']);
 });
 
+test('mergeMeals：半夜十二點以後還有行程，十一點半的宵夜排在它前面', function () {
+  [{ meal: '宵夜', time: '23:30' }, { meal: '宵夜' }].forEach(function (m) {
+    var names = r.mergeMeals([{ name: '夜市', time: '20:30–22:00' }, { name: '夜景', time: '00:30–01:30' }], [m])
+      .map(function (x) { return x.meal ? x.meal.meal : x.slot.name; });
+    assert.deepStrictEqual(names, ['夜市', '宵夜', '夜景']);
+  });
+});
+
 test('mergeMeals：行程點沒寫時間也不會被排到前一站前面', function () {
   var names = r.mergeMeals([{ name: 'A', time: '15:00' }, { name: 'B', period: 'noon' }], [{ meal: '午餐' }])
     .map(function (x) { return x.meal ? x.meal.meal : x.slot.name; });
