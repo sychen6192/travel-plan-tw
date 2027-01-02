@@ -5,6 +5,7 @@ var fs = require('fs');
 var path = require('path');
 var schema = require('../travel-plan-tw/assets/schema.js');
 var validate = require('../travel-plan-tw/assets/validate.js');
+var parse = require('../travel-plan-tw/assets/parse.js');
 var fullTrip = require('./fixtures/trip.js');
 
 var DOC = fs.readFileSync(path.join(__dirname, '../travel-plan-tw/references/page-contract.md'), 'utf8');
@@ -56,4 +57,10 @@ test('契約文件列出所有主題與交通種類', function () {
   schema.THEMES.concat(schema.KINDS).forEach(function (word) {
     assert.match(DOC, new RegExp('[ ｜：]' + word + '[ ｜\\n]'), '沒提到 ' + word);
   });
+});
+
+test('契約說「照這樣寫才抓得到撞期」的公休寫法，檢核真的讀得到', function () {
+  var forms = /\n\| `closedDays` \| ([^。]+)。/.exec(DOC)[1].match(/`[^`]+`/g);
+  assert.ok(forms.length > 1);
+  forms.forEach(function (x) { assert.ok(parse.parseWeekdaySpec(x.slice(1, -1)), x + ' 檢核看不懂，不能寫成抓得到'); });
 });
