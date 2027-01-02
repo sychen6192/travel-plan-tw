@@ -127,6 +127,13 @@ test('「週一至週五營業、週六日休」排在週五不誤殺（舊版�
   assert.deepStrictEqual(out.errors, []);
 });
 
+test('中場休息、除夕休寫在營業日後面，平日照樣排得進去；「公休：週五」抓得到', function () {
+  ['週一至週五 09:00–18:00、12:00–13:00 休息', '週一至週五 09:00–18:00、除夕休', '每日 09:00–18:00、除夕休'].forEach(function (hours) {
+    assert.deepStrictEqual(check([{ name: '郵局', time: '10:00–11:00', openingHours: hours }]).errors, [], hours);
+  });
+  assert.ok(has(check([{ name: '小店', time: '10:00–11:00', openingHours: '09:00–18:00 公休：週五' }]).errors, /小店.*週五公休/));
+});
+
 test('公休寫在 openingHours 裡也抓得到', function () {
   var out = check([{ name: '小店', time: '10:00–11:00', openingHours: '09:00–17:00，週五公休' }]);
   assert.ok(has(out.errors, /小店.*週五公休/));

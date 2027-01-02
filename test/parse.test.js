@@ -87,6 +87,27 @@ test('營業日與公休日寫在同一句時，只有「休」那段算公休�
   assert.deepStrictEqual(p.parseWeekdaySpec('營業：週一至週五，週六日休'), { closed: [6, 0] });
 });
 
+test('接在時間後面的「休」講的是中場、除夕、國定假日，不是那幾天整天公休', function () {
+  ['週一至週五 09:00–18:00、12:00–13:00 休息', '平日 09:00–18:00 12:00–13:00 休息', '平日 09:00–18:00（平日 12:00–13:00 休息）',
+    '平日 09:00–18:00、中午休息 12:00–13:00', '平日 09:00–18:00（平日休息時間：12:00–13:00）', '平日 09:00–18:00、午休 12:00–13:00',
+    '週一至週五 09:00–18:00、除夕休', '週一至週五 09:00–18:00、國定假日休',
+    '週一至週五 09:00–18:00、閉館前 30 分鐘停止入館', '平日 09:00–18:00 公休日不定', '平日 09:00–18:00 公休待確認'].forEach(function (s) {
+    assert.deepStrictEqual(p.parseWeekdaySpec(s), { listed: [1, 2, 3, 4, 5] }, s);
+    assert.deepStrictEqual(p.hoursOn(s, 3), [[540, 1080]], s);
+  });
+});
+
+test('「公休：」寫在時間後面、或時間寫在公休後面，兩邊都要讀到', function () {
+  var cases = {
+    '09:00–18:00 公休：週一': [1], '09:00–18:00 公休日週一': [1], '09:00–18:00 休：週一、二': [1, 2],
+    '週二至週五 09:00–18:00 公休：週六至週一': [6, 0, 1], '週一公休 09:00–18:00': [1], '週一休息 09:00–18:00': [1],
+  };
+  Object.keys(cases).forEach(function (s) {
+    assert.deepStrictEqual(p.parseWeekdaySpec(s), { closed: cases[s] }, s);
+    assert.deepStrictEqual(p.hoursOn(s, 3), [[540, 1080]], s);
+  });
+});
+
 test('只開某幾天', function () {
   assert.deepStrictEqual(p.parseWeekdaySpec('只開週四、六、日'), { open: [4, 6, 0] });
   assert.deepStrictEqual(p.parseWeekdaySpec('僅週末營業'), { open: [6, 0] });

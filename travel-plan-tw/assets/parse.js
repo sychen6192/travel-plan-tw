@@ -137,7 +137,7 @@ function mealRange(m) {
 var DAY = '[一二三四五六日天]';
 var DAYSET_SRC = '每?週' + DAY + '(?:(?:\\s*(?:[、及和與]|[–至到])\\s*)?(?:每?週)?' + DAY + ')*|平日|週末|例?假日|每[日天]';
 var TIME_SRC = '\\d{1,2}:\\d{2}\\s*[–至到]\\s*\\d{1,2}:\\d{2}';
-var CLOSE_SRC = '公休|店休|休館|休市|休園|休息|定休|固定休|閉館|閉園|不營業|未營業|沒營業|不開放|沒開|休(?![閒旅憩])';
+var CLOSE_SRC = '公休|店休|休館|休市|休園|休息|定休|固定休|閉[館園](?!前)|不營業|未營業|沒營業|不開放|沒開|休(?![閒旅憩])';
 // 語意比「每週整天」窄的限定詞（每月第幾個、某幾個月、只休晚上、17:00 後休）：機械展開必誤殺，整段跳過
 var NARROW = /第\s*[一二三四五1-5]|最後|隔週|單週|雙週|每月|不定|不固定|旺季|淡季|暑假|寒假|\d\s*月|[一二三四五六七八九十]月|早上|上午|中午|午[間休餐]|下午|傍晚|晚[上間餐]|\d:\d{2}\s*以?[前後]/;
 
@@ -173,31 +173,44 @@ function parseClauses(str) {
   s.split(/[，,；;。\n\/／|｜()（）【】]/).forEach(function (piece) {
     var cur = null, last = 0, m;
     function open(at) {
-      cur = { days: null, ranges: [], closed: false, only: false, open: false, narrow: false, from: at };
+      cur = { days: null, ranges: [], closed: false, only: false, open: false, narrow: false, rest: false, from: at };
       out.push(cur);
     }
     function close(at) {
       if (!cur) return;
       var words = piece.slice(cur.from, at);
       cur.narrow = NARROW.test(words);
-      cur.partial = !cur.ranges.length && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
+      cur.partial = !cur.ranges.length && !cur.rest && /\d:\d{2}/.test(words); // 「週五、六至 20:00」只講了一頭
       if (!cur.ranges.length || cur.closed) return;
       // 「週二至週日 11:30–14:00，17:30–21:00」第二段時間講的還是那幾天；「其他日 11:00–21:00」才是別天
       if (!cur.days && !/其[他餘]|平[時常]/.test(words)) cur.days = said;
       said = cur.days;
     }
+    function split() { close(last); open(last); }
     open(0);
     tokenRe.lastIndex = 0;
     while ((m = tokenRe.exec(piece))) {
+      var before = piece.slice(0, m.index), after = piece.slice(tokenRe.lastIndex);
       if (m[2]) {
         // 從上一個 token 結尾切，「每月最後一個」這種寫在星期前面的限定詞才會留在它修飾的那段
-        if (cur.ranges.length || (cur.days && (cur.closed || cur.open))) { close(last); open(last); }
+        if (cur.ranges.length || (cur.days && (cur.closed || cur.open))) split();
         cur.days = (cur.days || []).concat(expandDays(m[2]));
-        if (/[只僅限](?:有|在|於)?(?:開放|開|營業)?\s*$/.test(piece.slice(0, m.index))) cur.only = true;
-      } else if (m[1]) cur.ranges = cur.ranges.concat(parseTimeRanges(m[1]));
-      else if (m[3]) out.never = true;
-      else if (m[4]) cur.closed = true;
-      else if (m[5]) cur.open = true;
+        if (/[只僅限](?:有|在|於)?(?:開放|開|營業)?\s*$/.test(before)) cur.only = true;
+      } else if (m[1] && cur.closed && /(?:休息時間|[中午間場]休息?)[\s:]*$/.test(before)) { // 「平日中場休息 14:00–17:00」：只休那段
+        cur.closed = false;
+        cur.rest = true;
+      } else if (m[1]) {
+        if (cur.closed && cur.days) split(); // 「週二公休 11:00–20:00」：後面講的是其他天
+        cur.ranges = cur.ranges.concat(parseTimeRanges(m[1]));
+      } else if (m[3]) out.never = true;
+      else if (m[4] && cur.ranges.length && !piece.slice(last, m.index).trim()
+        && !/^[公店定固]/.test(m[4]) && !/^(?:日|\s*:|週|平日|假日)/.test(after)) { // 「12:00–13:00 休息」：只休那段
+        cur.ranges = cur.ranges.slice(0, -1);
+        cur.rest = true;
+      } else if (m[4]) {
+        if (cur.ranges.length) split(); // 「09:00–17:00、除夕休」「10:00–18:00 公休：週一」：休的是另外講的那天
+        cur.closed = true;
+      } else if (m[5]) cur.open = true;
       last = tokenRe.lastIndex;
     }
     close(piece.length);
