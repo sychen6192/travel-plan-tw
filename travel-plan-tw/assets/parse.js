@@ -165,6 +165,8 @@ var CLOSE_SRC = '公休|店休|休館|休市|休園|休息|定休|固定休|閉[
 var ALWAYS_SRC = '全天候?(?!\\s*供)|24\\s*(?:小時|h)(?!\\s*[前內以客電])|隨時(?:可(?!能)|都|開放)';
 // 語意比「每週整天」窄的限定詞（每月第幾個、某幾個月、只休晚上、17:00 後休）：機械展開必誤殺，整段跳過
 var NARROW = /第\s*[一二三四五1-5]|最後|隔週|單週|雙週|每月|不定|不固定|旺季|淡季|暑假|寒假|\d\s*月|[一二三四五六七八九十]月|早上|上午|中午|午[間休餐]|下午|傍晚|晚[上間餐]|\d:\d{2}\s*以?[前後]|[遇逢]〔假〕.*週/;
+// 後面接著時間的「午餐」「晚上」只是在說哪一段，那幾天還是有開：「週二至週日 午餐 11:30–14:00」
+var PART_OF_DAY = /早上|上午|中午|午[間休餐]|下午|傍晚|晚[上間餐]/g;
 
 function expandDays(token) {
   if (token === '平日') return [1, 2, 3, 4, 5];
@@ -236,7 +238,7 @@ function parseClauses(str) {
       if (!cur) return;
       var words = piece.slice(cur.from, at);
       var later = LATER.exec(words), entry = LAST_ENTRY.exec(words.replace(DAY_OR_TIME, ''));
-      cur.narrow = NARROW.test(words);
+      cur.narrow = NARROW.test(cur.ranges.length && !cur.closed ? words.replace(PART_OF_DAY, '') : words);
       cur.extra = EXTRA.test(words);
       cur.until = later && !cur.days && !cur.ranges.length ? minutes(later[1], later[2]) : null;
       cur.entry = entry && { at: minutes(entry[2] || entry[4], entry[3] || entry[5]), text: entry[1] };
