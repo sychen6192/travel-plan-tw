@@ -287,6 +287,21 @@ test('預算：項目、總計、註記；沒資料整段不出現', function ()
   assert.strictEqual(r.renderBudget({ budget: { items: [], total: '100' } }), '');
 });
 
+test('緊急聯絡：只撥第一支號碼，「24 小時」「分機」不會一起撥出去', function () {
+  var cases = {
+    '0800-085-095（24 小時）': '0800085095', '0800-011-765 24 小時免付費': '0800011765', '24 小時專線 0800-011-765': '0800011765',
+    '02-2348-2999 分機 123': '0223482999', '(02)2343-2888#123': '0223432888', '06-221-1234~6': '062211234',
+    '110、119': '110', '110（警察）／119（救護）': '110', '17': '17', '55688': '55688',
+    '+81-80-8056-0122': '+818080560122', '＋８１－３－３２８０－７８１１': '+81332807811', '+44 (0)20 7881 2650': '+442078812650', '01.40.49.51.30': '0140495130',
+  };
+  Object.keys(cases).forEach(function (phone) {
+    var html = r.renderPreTrip({ preTrip: { emergency: [{ name: '專線', phone: phone }] } });
+    assert.strictEqual((/href="tel:([^"]*)"/.exec(html) || [])[1], cases[phone], phone);
+    assert.ok(html.indexOf(phone + '</a>') !== -1, phone + '：畫面上照原樣寫');
+  });
+  assert.doesNotMatch(r.renderPreTrip({ preTrip: { emergency: [{ name: '旅館櫃台', phone: '待確認' }] } }), /tel:/);
+});
+
 test('行前須知：有寫的卡才出現', function () {
   var html = r.renderPreTrip(fullTrip());
   ['天氣', '穿搭與打包', '>證件<', '付款方式', '必備 App', '購票時機', '交通票券與周遊券', '緊急聯絡'].forEach(function (t) {

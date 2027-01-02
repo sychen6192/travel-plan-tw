@@ -464,8 +464,16 @@ function renderBudget(trip) {
 
 // —— 行前須知 ——
 
+// 「0800-085-095（24 小時）」「02-2348-2999 分機 123」「110、119」：點下去只撥第一支號碼，其他數字不能跟著撥出去
+function dialable(phone) {
+  var run = '\\d+(?!\\d|\\s*(?:小時|h))';
+  var m = new RegExp('(?:\\+\\d+[-. ]?)?(?:\\(\\d+\\)[-. ]?)?' + run + '(?:[-. ]' + run + ')*', 'i').exec(String(phone || '')
+    .replace(/[\uFF08-\uFF19]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[‐‑‒–—―−]/g, '-'));
+  return m ? m[0].replace(/^(\+.*?)\(0\)/, '$1').replace(/[^\d+]/g, '') : ''; // 「+44 (0)20」的 0 從國外撥要拿掉
+}
+
 function phoneHTML(x) {
-  var tel = String(x.phone || '').replace(/[^\d+*#]/g, '');
+  var tel = dialable(x.phone);
   return '<li><span>' + esc(x.name || '') + text('small', '', x.note) + '</span>'
     + (tel ? '<a class="btn btn--line" href="tel:' + tel + '">' + icon('call') + esc(x.phone) + '</a>' : '') + '</li>';
 }
