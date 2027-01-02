@@ -108,6 +108,19 @@ test('「公休：」寫在時間後面、或時間寫在公休後面，兩邊�
   });
 });
 
+test('星期中間用斜線、逗號隔開也是「和」；「非假日」是平日', function () {
+  var cases = {
+    '週一/週二公休': { closed: [1, 2] }, '週一／二公休': { closed: [1, 2] }, '每週一/三/五休': { closed: [1, 3, 5] }, '週一，週二休': { closed: [1, 2] },
+    '11:00–20:00，週一 / 週二休': { closed: [1, 2] }, '公休日：週一，週三': { closed: [1, 3] }, '只開週五/週六': { open: [5, 6] },
+    '休館日：週一，週二至週日 09:00–17:00': { closed: [1] }, '休館日：週一/週二至週日 09:00–17:00': { closed: [1] },
+    '週三休，週一至週五 09:00–17:00': { closed: [3] }, '營業：週一 至 週五，週六，週日休': { closed: [0] }, '週一、三、五，週二、四休': { closed: [2, 4] },
+  };
+  Object.keys(cases).forEach(function (s) { assert.deepStrictEqual(p.parseWeekdaySpec(s), cases[s], s); });
+  assert.deepStrictEqual(p.hoursOn('非假日 17:00–22:00，假日 11:00–22:00', 3), [[1020, 1320]]);
+  assert.deepStrictEqual(p.hoursOn('非假日 17:00–22:00，假日 11:00–22:00', 6), [[660, 1320]]);
+  assert.strictEqual(p.parseWeekdaySpec('非假日 17:00–22:00，假日 11:00–22:00'), null, '七天都講到了');
+});
+
 test('只開某幾天', function () {
   assert.deepStrictEqual(p.parseWeekdaySpec('只開週四、六、日'), { open: [4, 6, 0] });
   assert.deepStrictEqual(p.parseWeekdaySpec('僅週末營業'), { open: [6, 0] });

@@ -161,6 +161,9 @@ function expandDays(token) {
   return out;
 }
 
+// 「週一/週二公休」「週一，週二休」：一天一天列出來、後面接著「休」或就結束了，中間的符號是「和」。
+// 「週一至週五，週六日休」前面是一段範圍，講的是營業日，不能併進來
+var DAY_LIST = new RegExp('(^|[^、–至到及和與，,一二三四五六日天\\s]\\s*[，,]?\\s*)(週' + DAY + '(?:\\s*[/／|｜，,]\\s*(?:每?週)?' + DAY + ')+)(?=\\s*(?:' + CLOSE_SRC + '|$))', 'g');
 // 「週日、國定假日公休」：假日也休，不是例外（〔假〕是 parseClauses 換上去的）
 var HOLIDAY_OFF = new RegExp('(?:^|[^遇逢到])〔假〕(?:\\s*[、及和與]\\s*(?:' + DAYSET_SRC + '))*\\s*[均皆都也]?\\s*(?:' + CLOSE_SRC + ')', 'g');
 // 某段期間照開：「7、8 月無休」「寒暑假照常開放」「7/1–8/31 無休」（斜線切開後剩「31 無休」）
@@ -177,6 +180,8 @@ function parseClauses(str) {
   var s = normalize(str)
     .replace(/周(?=[一二三四五六日天末])/g, '週')
     .replace(/(?:星期|禮拜)(?=[一二三四五六日天])/g, '週')
+    .replace(DAY_LIST, function (_, head, days) { return head + days.replace(/[/／|｜，,]/g, '、'); })
+    .replace(/非例?假日/g, '平日')
     .replace(/[遇逢]到?例?假日/g, '遇〔假〕')
     .replace(/(?:國定|連續)假日|連假/g, '〔假〕')
     // 「每週一（遇國定假日除外）休館」夾在中間的括號拆掉，星期和「休」才連得起來

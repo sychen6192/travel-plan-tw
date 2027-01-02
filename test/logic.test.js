@@ -139,6 +139,10 @@ test('公休寫在 openingHours 裡也抓得到', function () {
   assert.ok(has(out.errors, /小店.*週五公休/));
 });
 
+test('「週五/週六公休」兩天都算', function () {
+  ['週五/週六公休', '週五，週六休'].forEach(function (c) { assert.ok(has(check([{ name: '小店', closedDays: c }]).errors, /小店.*週五公休/), c); });
+});
+
 test('早餐店比第一站還晚開：給警告', function () {
   var late = check([{ time: '09:00–10:00' }], { dining: [{ meal: '早餐', place: '晚開的店', hours: '10:30–20:00' }] });
   assert.ok(has(late.warnings, /晚開的店.*10:30 才開，第一站 09:00/));
