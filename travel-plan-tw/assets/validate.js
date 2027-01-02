@@ -120,7 +120,12 @@ function checkOpen(out, at, date, time, hours) {
   if (!open.some(function (o) { return overlap(visit, o); })) visit = [visit[0] + 1440, visit[1] + 1440];
   var hit = open.filter(function (o) { return overlap(visit, o); });
   if (!hit.length) {
-    out.errors.push(at + ' 排 ' + time + '，但營業時間是 ' + hours + '，完全對不上。只在外面看看的話拿掉 openingHours，寫進說明');
+    // 「平日 17:00–22:00、假日 11:00–22:00」：連假的平日照假日的時間開
+    var off = /假日/.test(hours) && parse.hoursOn(hours, 6).concat(parse.hoursOn(hours, 0)).some(function (o) {
+      return overlap(visit, o) || overlap(parse.parseRange(time), o);
+    });
+    out[off ? 'warnings' : 'errors'].push(at + ' 排 ' + time + '，但營業時間是 ' + hours + '，完全對不上'
+      + (off ? '；若那天是國定假日可忽略' : '。只在外面看看的話拿掉 openingHours，寫進說明'));
     return;
   }
   var last = hit[hit.length - 1][1];

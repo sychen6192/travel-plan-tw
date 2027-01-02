@@ -153,6 +153,25 @@ test('有國定假日例外的公休降成警告', function () {
   assert.ok(has(out.warnings, /博物館.*週五公休/));
 });
 
+test('「週五、國定假日公休」是假日也休，週五去還是要擋', function () {
+  assert.ok(has(check([{ name: '小店', closedDays: '週五、國定假日公休' }]).errors, /小店.*週五公休/));
+});
+
+test('連假的平日照假日開：只在假日開的、假日才開中午的，提醒不擋', function () {
+  ['只開週六、日與國定假日', '只開假日'].forEach(function (c) {
+    var out = check([{ name: '市集', closedDays: c }]);
+    assert.deepStrictEqual(out.errors, [], c);
+    assert.ok(has(out.warnings, /市集.*沒有營業.*若那天是國定假日可忽略/), c);
+  });
+  ['平日 17:00–22:00、假日 11:00–22:00', '平日 17:00–22:00，週六日及國定假日 11:00–22:00'].forEach(function (hours) {
+    var out = check([{ name: '熱炒', time: '12:00–13:00', openingHours: hours }]);
+    assert.deepStrictEqual(out.errors, [], hours);
+    assert.ok(has(out.warnings, /熱炒.*完全對不上；若那天是國定假日可忽略/), hours);
+    assert.ok(has(check([{ name: '熱炒', time: '09:00–10:00', openingHours: hours }]).errors, /熱炒.*完全對不上/), '假日也還沒開，照樣擋');
+  });
+  assert.ok(has(check([{ name: '熱炒', time: '12:00–13:00', openingHours: '平日 17:00–22:00、週末 11:00–22:00' }]).errors, /完全對不上/), '只寫週末就不管國定假日');
+});
+
 test('只列了營業日、沒說其他天休：給警告不擋', function () {
   var out = check([{ name: '咖啡店', openingHours: '週六至週四 11:00–20:00' }]);
   assert.deepStrictEqual(out.errors, []);

@@ -140,7 +140,7 @@ var TIME_SRC = '\\d{1,2}:\\d{2}\\s*[–至到]\\s*\\d{1,2}:\\d{2}';
 var CLOSE_SRC = '公休|店休|休館|休市|休園|休息|定休|固定休|閉[館園](?!前)|不營業|未營業|沒營業|不開放|沒開|休(?![閒旅憩])';
 var ALWAYS_SRC = '全天候?(?!\\s*供)|24\\s*(?:小時|h)(?!\\s*[前內以客電])|隨時(?:可(?!能)|都|開放)';
 // 語意比「每週整天」窄的限定詞（每月第幾個、某幾個月、只休晚上、17:00 後休）：機械展開必誤殺，整段跳過
-var NARROW = /第\s*[一二三四五1-5]|最後|隔週|單週|雙週|每月|不定|不固定|旺季|淡季|暑假|寒假|\d\s*月|[一二三四五六七八九十]月|早上|上午|中午|午[間休餐]|下午|傍晚|晚[上間餐]|\d:\d{2}\s*以?[前後]/;
+var NARROW = /第\s*[一二三四五1-5]|最後|隔週|單週|雙週|每月|不定|不固定|旺季|淡季|暑假|寒假|\d\s*月|[一二三四五六七八九十]月|早上|上午|中午|午[間休餐]|下午|傍晚|晚[上間餐]|\d:\d{2}\s*以?[前後]|[遇逢]〔假〕.*週/;
 
 function expandDays(token) {
   if (token === '平日') return [1, 2, 3, 4, 5];
@@ -161,6 +161,8 @@ function expandDays(token) {
   return out;
 }
 
+// 「週日、國定假日公休」：假日也休，不是例外（〔假〕是 parseClauses 換上去的）
+var HOLIDAY_OFF = new RegExp('(?:^|[^遇逢到])〔假〕(?:\\s*[、及和與]\\s*(?:' + DAYSET_SRC + '))*\\s*[均皆都也]?\\s*(?:' + CLOSE_SRC + ')', 'g');
 // 白天照舊、多開一段的講法：「週五、六夜間開放 18:30–21:00」
 var EXTRA = /夜間|晚[上間場]|延長|延後|加[開場演]|另[外有]/;
 // 某段期間開得比較晚：「7–8 月延長至 18:00」
@@ -173,9 +175,13 @@ function parseClauses(str) {
   var s = normalize(str)
     .replace(/周(?=[一二三四五六日天末])/g, '週')
     .replace(/(?:星期|禮拜)(?=[一二三四五六日天])/g, '週')
-    .replace(/(?:國定|連續)假日|連假|[遇逢]到?例?假日/g, '〔假〕');
+    .replace(/[遇逢]到?例?假日/g, '遇〔假〕')
+    .replace(/(?:國定|連續)假日|連假/g, '〔假〕')
+    // 「每週一（遇國定假日除外）休館」夾在中間的括號拆掉，星期和「休」才連得起來
+    .replace(new RegExp('[(（]([^()（）]*〔假〕[^()（）]*)[)）](?=\\s*(?:' + CLOSE_SRC + '))', 'g'), '$1');
   var tokenRe = new RegExp('(' + TIME_SRC + ')|(' + DAYSET_SRC + ')|(無\\S{0,2}休|不休|沒有?公休)|(' + CLOSE_SRC + ')|(' + ALWAYS_SRC + ')|(營業|開放|開市)', 'gi');
   var out = [], said = null; // said：上一段時間講的是哪幾天
+  out.holiday = s.replace(HOLIDAY_OFF, '').indexOf('〔假〕') !== -1;
   s.split(/[，,；;。\n\/／|｜()（）【】]/).forEach(function (piece) {
     var cur = null, last = 0, m;
     function open(at) {
@@ -204,7 +210,10 @@ function parseClauses(str) {
         // 從上一個 token 結尾切，「每月最後一個」這種寫在星期前面的限定詞才會留在它修飾的那段
         if (cur.ranges.length || (cur.days && (cur.closed || cur.open))) split();
         cur.days = (cur.days || []).concat(expandDays(m[2]));
-        if (/[只僅限](?:有|在|於)?(?:開放|開|營業)?\s*$/.test(before)) cur.only = true;
+        if (/[只僅限](?:有|在|於)?(?:開放|開|營業)?\s*$/.test(before)) {
+          cur.only = true;
+          if (/假日/.test(m[2])) out.holiday = true; // 「只開假日」碰到連假，平日也會開
+        }
       } else if (m[1] && cur.closed && /(?:休息時間|[中午間場]休息?)[\s:]*$/.test(before)) { // 「平日中場休息 14:00–17:00」：只休那段
         cur.closed = false;
         cur.rest = true;
@@ -225,7 +234,6 @@ function parseClauses(str) {
     }
     close(piece.length);
   });
-  out.holiday = s.indexOf('〔假〕') !== -1;
   return out;
 }
 
@@ -233,7 +241,7 @@ function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; 
 
 // 「週二休」→ {closed:[2]}；「只開週四、六、日」→ {open:[4,6,0]}；
 // 「週三至週日 11:00–20:00」→ {listed:[…]}（沒明說其他天休，只夠給提醒）；
-// 公休但遇假日有例外 → 多帶 holidayException；看不懂（「除夕休」「不定休」）回 null。
+// 遇國定假日不一樣的 → 多帶 holidayException；看不懂（「除夕休」「不定休」）回 null。
 function parseWeekdaySpec(str) {
   if (!str) return null;
   var clauses = parseClauses(str), closed = [], only = [], listed = [];
@@ -243,12 +251,11 @@ function parseWeekdaySpec(str) {
     else if (c.only) only = only.concat(c.days);
     else if (c.ranges.length || c.open || c.partial) listed = listed.concat(c.days);
   });
-  if (closed.length) {
-    var out = { closed: uniq(closed) };
+  if (closed.length || only.length) {
+    var out = closed.length ? { closed: uniq(closed) } : { open: uniq(only) };
     if (clauses.holiday) out.holidayException = true;
     return out;
   }
-  if (only.length) return { open: uniq(only) };
   if (clauses.never) return null; // 明說「無公休」
   listed = uniq(listed);
   var general = clauses.some(function (c) { return !c.days && c.ranges.length && !c.closed; });

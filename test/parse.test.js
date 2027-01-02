@@ -125,6 +125,18 @@ test('遇假日有例外的公休標記起來，不當成鐵律', function () {
   assert.deepStrictEqual(p.parseWeekdaySpec('週一休館，國定假日照常開放'), { closed: [1], holidayException: true });
 });
 
+test('國定假日也休不是例外；「只開假日」碰到連假的平日也會開', function () {
+  var cases = {
+    '週日、國定假日公休': { closed: [0] }, '11:00–20:00，週日及國定假日休': { closed: [0] }, '國定假日、週日公休': { closed: [0] },
+    '週日（含國定假日）公休': { closed: [0] }, '週日公休，國定假日也休': { closed: [0] },
+    '週日公休，國定假日不休': { closed: [0], holidayException: true },
+    '每週一（遇國定假日除外）休館': { closed: [1], holidayException: true }, '週一（國定假日照常開放）休館': { closed: [1], holidayException: true },
+    '週一休（遇假日改週二休）': { closed: [1], holidayException: true },
+    '只開週六、日與國定假日': { open: [6, 0], holidayException: true }, '只開假日': { open: [6, 0], holidayException: true }, '只開週末': { open: [6, 0] },
+  };
+  Object.keys(cases).forEach(function (s) { assert.deepStrictEqual(p.parseWeekdaySpec(s), cases[s], s); });
+});
+
 test('看不懂或語意比「每週」窄的一律回 null，不誤殺', function () {
   ['除夕休', '除夕至初二休', '全年無休', '年中無休', '', null, '週休二日', '不定休', '週二不定休',
     '隔週二休', '週五 17:00 後休館', '週三 10:00 以前不開放', '每月第二個週二休', '每月最後一個週一休館', '12 月第一個週三、四休（請以官網為準）',
